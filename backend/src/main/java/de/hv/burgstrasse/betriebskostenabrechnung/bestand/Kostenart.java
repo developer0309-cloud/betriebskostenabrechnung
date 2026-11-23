@@ -4,16 +4,25 @@ import java.util.Arrays;
 import java.util.Optional;
 
 public enum Kostenart {
-    GRUNDSTEUER("Grundsteuer"),
-    WARTUNG_RAUCHWARNMELDER("Wartung Rauchwarnmelder"),
+    ABWASSERKOSTEN_HH("Abwasserkosten HH"),
+    ABWASSERKOSTEN_VH("Abwasserkosten VH"),
     ALLGEMEINSTROM("Allgemeinstrom"),
-    HAUSREINIGUNG("Hausreinigung"),
-    GEBAEUDEVERSICHERUNG("Gebäudeversicherung"),
-    GLASVERSICHERUNG("Glasversicherung"),
-    STRASSENREINIGUNG("Strassenreinigung"),
-    ENTWAESSERUNG("Entwässerung"),
-    MUELLENTSORGUNG("Müllentsorgung"),
-    DIREKTE_KOSTEN("Direkte Kosten");
+    DIREKTE_KOSTEN("Direkte Kosten"),
+    GEBAEUDEREINIGUNG("Gebäudereinigung"),
+    GRUNDSTEUER("Grundsteuer"),
+    HEIZUNG_GRUNDKOSTEN("Heizung Grundkosten"),
+    HEIZUNG_VERBRAUCHSKOSTEN("Heizung Verbrauchskosten"),
+    MIETE_KALTWASSERZAEHLER("Miete Kaltwasserzähler"),
+    MUELLABFUHR("Müllabfuhr"),
+    NIEDERSCHLAGSWASSER("Niederschlagswasser"),
+    RAUCHWARNMELDER_WARTUNG("Rauchwarnmelder Wartung"),
+    STRASSENREINIGUNG("Straßenreinigung"),
+    THURA_KALTWASSERABRECHNUNG("Thura Kaltwasserabrechnung"),
+    VERSICHERUNGEN("Versicherungen"),
+    WARMWASSER_GRUNDKOSTEN("Warmwasser Grundkosten"),
+    WARMWASSER_VERBRAUCHSKOSTEN("Warmwasser Verbrauchskosten"),
+    WASSERKOSTEN_HH("Wasserkosten HH"),
+    WASSERKOSTEN_VH("Wasserkosten VH");
 
     private final String bezeichnung;
 

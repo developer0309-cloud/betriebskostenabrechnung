@@ -478,7 +478,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   async function laden() {
     try {
       setListe(await api<Beleg[]>("/api/belege"));
-      setKostenarten(await api<string[]>("/api/belege/kostenarten"));
+      setKostenarten((await api<string[]>("/api/belege/kostenarten")).sort((links, rechts) => links.localeCompare(rechts, "de")));
       setMieter(await api<Mieter[]>("/api/mieter"));
       onFehler(null);
     } catch (error) {

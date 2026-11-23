@@ -2,7 +2,6 @@ package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
@@ -23,9 +22,26 @@ class BelegResourceTest {
                 .get("/api/belege/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("$", hasSize(10))
-                .body("[0]", equalTo("Grundsteuer"))
-                .body("[9]", equalTo("Direkte Kosten"));
+                .body("$", equalTo(List.of(
+                        "Abwasserkosten HH",
+                        "Abwasserkosten VH",
+                        "Allgemeinstrom",
+                        "Direkte Kosten",
+                        "Gebäudereinigung",
+                        "Grundsteuer",
+                        "Heizung Grundkosten",
+                        "Heizung Verbrauchskosten",
+                        "Miete Kaltwasserzähler",
+                        "Müllabfuhr",
+                        "Niederschlagswasser",
+                        "Rauchwarnmelder Wartung",
+                        "Straßenreinigung",
+                        "Thura Kaltwasserabrechnung",
+                        "Versicherungen",
+                        "Warmwasser Grundkosten",
+                        "Warmwasser Verbrauchskosten",
+                        "Wasserkosten HH",
+                        "Wasserkosten VH")));
 
         Integer id = given()
                 .header("Authorization", "Bearer " + token)
@@ -193,7 +209,7 @@ class BelegResourceTest {
                     .header("Authorization", "Bearer " + token)
                     .contentType(ContentType.JSON)
                     .body("""
-                            {"valutadatum":"2026-05-02","betrag":8.00,"kostenart":"Hausreinigung","kennzeichen":"indirekt"}
+                            {"valutadatum":"2026-05-02","betrag":8.00,"kostenart":"Gebäudereinigung","kennzeichen":"indirekt"}
                             """)
                     .when()
                     .put("/api/belege/" + id)
@@ -201,7 +217,7 @@ class BelegResourceTest {
                     .statusCode(200)
                     .body("id", equalTo(id))
                     .body("kennzeichen", equalTo("indirekt"))
-                    .body("kostenart", equalTo("Hausreinigung"))
+                    .body("kostenart", equalTo("Gebäudereinigung"))
                     .body("mieterId", equalTo(null));
         } finally {
             given()

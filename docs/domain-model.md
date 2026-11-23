@@ -20,7 +20,7 @@ Ein Kontext. Bestand und die jährliche Verteilung der Betriebskosten gehören z
 | Mieter | Eine oder mehrere natürliche Personen, ohne eigenen Namen |
 | Mietvertrag | Regelt die Beziehung genau einer Mieteinheit und genau eines Mieters. Die Identifikation lautet `<Gebäudekürzel>-<Mieteinheit>-<Erstelldatum yyyy-MM-dd>`. Hat tagesbasierten Vertragsbeginn und tagesbasiertes Vertragsende. Erfasst je Kalenderjahr die geleistete Betriebskostenvorauszahlung in EUR. Enthält die Zuordnung von Kostenart zu Kostenschlüssel |
 | Verteilung | Verteilung der Betriebskosten genau einer Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Darin liegen Kostenarten und Belege. Eine festgestellte Verteilung bleibt unverändert |
-| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Zu ihr gehört mindestens ein Beleg. Bekannt sind Grundsteuer, Wartung Rauchwarnmelder, Allgemeinstrom, Hausreinigung, Gebäudeversicherung, Glasversicherung, Strassenreinigung, Entwässerung, Müllentsorgung und Direkte Kosten |
+| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Zu ihr gehört mindestens ein Beleg. Bekannt sind Abwasserkosten HH, Abwasserkosten VH, Allgemeinstrom, Direkte Kosten, Gebäudereinigung, Grundsteuer, Heizung Grundkosten, Heizung Verbrauchskosten, Miete Kaltwasserzähler, Müllabfuhr, Niederschlagswasser, Rauchwarnmelder Wartung, Straßenreinigung, Thura Kaltwasserabrechnung, Versicherungen, Warmwasser Grundkosten, Warmwasser Verbrauchskosten, Wasserkosten HH und Wasserkosten VH |
 | Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Valutadatum, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart und das Kennzeichen direkt oder indirekt. Ein direkter Beleg hat fest die Kostenart Direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine der übrigen Kostenarten und keinen Mieter |
 | Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, direkt mit „Direkte Kostenzuordnung“ und RWM mit „Anzahl Rauchwarnmelder“ |
 
@@ -137,7 +137,7 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 **Entitäten**
 
 - **Verteilung.** Verweist auf genau eine Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Status ist `Entwurf` oder `festgestellt`. Hat eine Fassung.
-- **Kostenart.** Kostengruppe in dieser Verteilung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Die bekannten Kostenarten sind Grundsteuer, Wartung Rauchwarnmelder, Allgemeinstrom, Hausreinigung, Gebäudeversicherung, Glasversicherung, Strassenreinigung, Entwässerung, Müllentsorgung und Direkte Kosten.
+- **Kostenart.** Kostengruppe in dieser Verteilung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Die bekannten Kostenarten sind Abwasserkosten HH, Abwasserkosten VH, Allgemeinstrom, Direkte Kosten, Gebäudereinigung, Grundsteuer, Heizung Grundkosten, Heizung Verbrauchskosten, Miete Kaltwasserzähler, Müllabfuhr, Niederschlagswasser, Rauchwarnmelder Wartung, Straßenreinigung, Thura Kaltwasserabrechnung, Versicherungen, Warmwasser Grundkosten, Warmwasser Verbrauchskosten, Wasserkosten HH und Wasserkosten VH.
 - **Beleg.** Nachweis direkter oder indirekter Kosten innerhalb genau einer Kostenart. Die technische Identifikation entsteht bei der Anlage und bleibt. Valutadatum und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt. Ein direkter Beleg hat fest die Kostenart Direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine der übrigen Kostenarten und keinen Mieter. Aussteller und Leistungszeitraum sind Platzhalter.
 
 **Wertobjekte**
@@ -171,16 +171,25 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 
 Bekannte Kostenarten:
 
-- Grundsteuer
-- Wartung Rauchwarnmelder
+- Abwasserkosten HH
+- Abwasserkosten VH
 - Allgemeinstrom
-- Hausreinigung
-- Gebäudeversicherung
-- Glasversicherung
-- Strassenreinigung
-- Entwässerung
-- Müllentsorgung
 - Direkte Kosten
+- Gebäudereinigung
+- Grundsteuer
+- Heizung Grundkosten
+- Heizung Verbrauchskosten
+- Miete Kaltwasserzähler
+- Müllabfuhr
+- Niederschlagswasser
+- Rauchwarnmelder Wartung
+- Straßenreinigung
+- Thura Kaltwasserabrechnung
+- Versicherungen
+- Warmwasser Grundkosten
+- Warmwasser Verbrauchskosten
+- Wasserkosten HH
+- Wasserkosten VH
 
 Die Kostenart Direkte Kosten ist fest die Kostenart eines direkten Belegs. Sie ist nicht der Kostenschlüssel direkt. Die übrigen Kostenarten gehören zu indirekten Belegen.
 

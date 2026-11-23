@@ -13,9 +13,11 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.Collator;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -40,7 +42,8 @@ public class BelegResource {
     @Path("/kostenarten")
     @Operation(summary = "Bekannte Kostenarten")
     public List<String> kostenarten() {
-        return Arrays.stream(Kostenart.values()).map(Kostenart::bezeichnung).toList();
+        Collator deutsch = Collator.getInstance(Locale.GERMAN);
+        return Arrays.stream(Kostenart.values()).map(Kostenart::bezeichnung).sorted(deutsch).toList();
     }
 
     @POST
@@ -152,16 +155,25 @@ public class BelegResource {
             @Schema(description = "Betrag in EUR, auf den Cent genau, größer oder gleich null", required = true) BigDecimal betrag,
             @Schema(description = "Optionale Beschreibung") String beschreibung,
             @Schema(description = "Kostenart. Bei direkten Kosten genau Direkte Kosten.", required = true, enumeration = {
-                    "Grundsteuer",
-                    "Wartung Rauchwarnmelder",
+                    "Abwasserkosten HH",
+                    "Abwasserkosten VH",
                     "Allgemeinstrom",
-                    "Hausreinigung",
-                    "Gebäudeversicherung",
-                    "Glasversicherung",
-                    "Strassenreinigung",
-                    "Entwässerung",
-                    "Müllentsorgung",
-                    "Direkte Kosten"
+                    "Direkte Kosten",
+                    "Gebäudereinigung",
+                    "Grundsteuer",
+                    "Heizung Grundkosten",
+                    "Heizung Verbrauchskosten",
+                    "Miete Kaltwasserzähler",
+                    "Müllabfuhr",
+                    "Niederschlagswasser",
+                    "Rauchwarnmelder Wartung",
+                    "Straßenreinigung",
+                    "Thura Kaltwasserabrechnung",
+                    "Versicherungen",
+                    "Warmwasser Grundkosten",
+                    "Warmwasser Verbrauchskosten",
+                    "Wasserkosten HH",
+                    "Wasserkosten VH"
             }) String kostenart,
             @Schema(description = "Kennzeichen direkt oder indirekt", required = true, enumeration = {"direkt", "indirekt"}) String kennzeichen,
             @Schema(description = "Mieter. Obligate bei direkten Kosten, sonst leer.") Long mieterId) {
