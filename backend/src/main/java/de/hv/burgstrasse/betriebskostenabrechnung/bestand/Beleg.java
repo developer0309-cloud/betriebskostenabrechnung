@@ -11,7 +11,6 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 @Entity
 @Table(name = "beleg")
@@ -20,8 +19,9 @@ public class Beleg extends PanacheEntityBase {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
-    @Column(nullable = false)
-    public LocalDate valutadatum;
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "abrechnungsjahr", nullable = false)
+    public Abrechnungsjahr abrechnungsjahr;
 
     @Column(precision = 12, scale = 2, nullable = false)
     public BigDecimal betrag;
@@ -29,8 +29,8 @@ public class Beleg extends PanacheEntityBase {
     @Column(length = 500)
     public String beschreibung;
 
-    @Convert(converter = KostenartConverter.class)
-    @Column(nullable = false, length = 64)
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "kostenart", nullable = false)
     public Kostenart kostenart;
 
     @Convert(converter = KostenkennzeichenConverter.class)
@@ -40,4 +40,8 @@ public class Beleg extends PanacheEntityBase {
     @ManyToOne
     @JoinColumn(name = "mieter_id")
     public Mieter mieter;
+
+    @ManyToOne
+    @JoinColumn(name = "gebaeude_id")
+    public Gebaeude gebaeude;
 }

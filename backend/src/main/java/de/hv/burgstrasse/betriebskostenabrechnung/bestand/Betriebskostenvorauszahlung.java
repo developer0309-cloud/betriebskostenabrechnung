@@ -14,19 +14,22 @@ import java.math.BigDecimal;
 
 @Entity
 @Table(
-        name = "jahresvorauszahlung",
-        uniqueConstraints = @UniqueConstraint(name = "uq_vorauszahlung_jahr", columnNames = {"mietvertrag_id", "jahr"}))
-public class Jahresvorauszahlung extends PanacheEntityBase {
+        name = "betriebskostenvorauszahlung",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uq_bk_vorauszahlung_mieter_jahr",
+                columnNames = {"mieter_id", "abrechnungsjahr"}))
+public class Betriebskostenvorauszahlung extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
     @ManyToOne(optional = false)
-    @JoinColumn(name = "mietvertrag_id", nullable = false)
-    public Mietvertrag mietvertrag;
+    @JoinColumn(name = "mieter_id", nullable = false)
+    public Mieter mieter;
 
-    @Column(nullable = false)
-    public Integer jahr;
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "abrechnungsjahr", nullable = false)
+    public Abrechnungsjahr abrechnungsjahr;
 
     @Column(precision = 12, scale = 2, nullable = false)
     public BigDecimal betrag;

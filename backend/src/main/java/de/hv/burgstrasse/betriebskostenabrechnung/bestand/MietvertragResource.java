@@ -12,15 +12,12 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.stream.Collectors;
 
 import static de.hv.burgstrasse.betriebskostenabrechnung.api.ApiFehler.status;
 
@@ -35,8 +32,17 @@ public class MietvertragResource {
     Clock clock;
 
     @GET
+    @Transactional
     public List<Ansicht> list() {
-        return Mietvertrag.<Mietvertrag>list("order by id").stream().map(Ansicht::von).toList();
+        // Analog Mieteinheiten: VH vor HH, dann Mieteinheit-ID; danach Vertragsbeginn (Von).
+        return Mietvertrag.<Mietvertrag>listAll().stream()
+                .sorted(Comparator
+                        .comparing((Mietvertrag vertrag) -> vertrag.mieteinheit.gebaeude.id)
+                        .thenComparing(vertrag -> vertrag.mieteinheit.id)
+                        .thenComparing(vertrag -> vertrag.vertragsbeginn)
+                        .thenComparing(vertrag -> vertrag.id))
+                .map(Ansicht::von)
+                .toList();
     }
 
     @POST
@@ -46,9 +52,11 @@ public class MietvertragResource {
         Mieter mieter = mieter(eingabe.mieterId());
         Zeitraum zeitraum = zeitraum(eingabe);
         LocalDate heute = LocalDate.now(clock);
-        String id = Vertragsregeln.identifikation(einheit.gebaeude.kuerzel, einheit.bezeichnung, heute);
+        long nummer = Vertragsregeln.naechsteNummer(
+                Mietvertrag.<Mietvertrag>listAll().stream().map(vertrag -> vertrag.id).toList());
+        String id = Vertragsregeln.identifikation(einheit.gebaeude.kuerzel, einheit.bezeichnung, nummer);
         if (Mietvertrag.findById(id) != null) {
-            throw status(409, "Für diese Mieteinheit gibt es heute schon einen Mietvertrag.");
+            throw status(409, "Die Mietvertrags-Identifikation ist schon vergeben.");
         }
         pruefeUeberlappung(einheit, zeitraum, null);
         Mietvertrag vertrag = new Mietvertrag();
@@ -56,7 +64,8 @@ public class MietvertragResource {
         vertrag.mieteinheit = einheit;
         vertrag.mieter = mieter;
         vertrag.erstelltAm = heute;
-        uebernehmen(vertrag, zeitraum, eingabe);
+        vertrag.vertragsbeginn = zeitraum.beginn();
+        vertrag.vertragsende = zeitraum.ende();
         vertrag.persist();
         return Ansicht.von(vertrag);
     }
@@ -72,7 +81,8 @@ public class MietvertragResource {
         Zeitraum zeitraum = zeitraum(eingabe);
         pruefeUeberlappung(vertrag.mieteinheit, zeitraum, vertrag.id);
         vertrag.mieter = mieter(eingabe.mieterId());
-        uebernehmen(vertrag, zeitraum, eingabe);
+        vertrag.vertragsbeginn = zeitraum.beginn();
+        vertrag.vertragsende = zeitraum.ende();
         return Ansicht.von(vertrag);
     }
 
@@ -136,69 +146,14 @@ public class MietvertragResource {
         return new Zeitraum(eingabe.vertragsbeginn(), eingabe.vertragsende());
     }
 
-    private static void uebernehmen(Mietvertrag vertrag, Zeitraum zeitraum, Eingabe eingabe) {
-        vertrag.vertragsbeginn = zeitraum.beginn();
-        vertrag.vertragsende = zeitraum.ende();
-        vorauszahlungenSetzen(vertrag, eingabe.vorauszahlungen());
-    }
-
-    private static void vorauszahlungenSetzen(Mietvertrag vertrag, List<VorauszahlungEingabe> eingaben) {
-        List<VorauszahlungEingabe> zeilen = eingaben == null ? List.of() : eingaben;
-        Map<Integer, BigDecimal> geprueft = new LinkedHashMap<>();
-        for (VorauszahlungEingabe eingabe : zeilen) {
-            if (eingabe == null || eingabe.jahr() == null) {
-                throw status(400, "Jahr fehlt.");
-            }
-            if (geprueft.containsKey(eingabe.jahr())) {
-                throw status(400, "Für das Jahr " + eingabe.jahr() + " ist schon eine Betriebskostenvorauszahlung erfasst.");
-            }
-            if (!Vertragsregeln.jahrSchneidetVertragszeit(eingabe.jahr(), vertrag.vertragsbeginn, vertrag.vertragsende)) {
-                throw status(400, "Das Jahr " + eingabe.jahr() + " liegt außerhalb der Vertragszeit.");
-            }
-            geprueft.put(eingabe.jahr(), geld(eingabe.betrag(), "Betriebskostenvorauszahlung"));
-        }
-        vertrag.vorauszahlungen.removeIf(zeile -> !geprueft.containsKey(zeile.jahr));
-        for (Map.Entry<Integer, BigDecimal> eintrag : geprueft.entrySet()) {
-            Jahresvorauszahlung zeile = vertrag.vorauszahlungen.stream()
-                    .filter(vorhanden -> eintrag.getKey().equals(vorhanden.jahr))
-                    .findFirst()
-                    .orElse(null);
-            if (zeile == null) {
-                zeile = new Jahresvorauszahlung();
-                zeile.mietvertrag = vertrag;
-                zeile.jahr = eintrag.getKey();
-                vertrag.vorauszahlungen.add(zeile);
-            }
-            zeile.betrag = eintrag.getValue();
-        }
-    }
-
-    private static BigDecimal geld(BigDecimal wert, String feld) {
-        if (wert == null || wert.signum() < 0) {
-            throw status(400, feld + " fehlt oder ist negativ.");
-        }
-        try {
-            return wert.setScale(2, RoundingMode.UNNECESSARY);
-        } catch (ArithmeticException ex) {
-            throw status(400, feld + " ist nicht auf den Cent genau.");
-        }
-    }
-
-    public record VorauszahlungEingabe(Integer jahr, BigDecimal betrag) {
-    }
-
     public record Eingabe(
             Long mieteinheitId,
             Long mieterId,
             LocalDate vertragsbeginn,
-            LocalDate vertragsende,
-            List<VorauszahlungEingabe> vorauszahlungen) {
+            LocalDate vertragsende) {
     }
 
     public record Zeitraum(LocalDate beginn, LocalDate ende) {
-    }
-
-    public record VorauszahlungAnsicht(Integer jahr, BigDecimal betrag) {
     }
 
     public record Ansicht(
@@ -207,23 +162,28 @@ public class MietvertragResource {
             String kuerzel,
             String bezeichnung,
             Long mieterId,
+            String mieterName,
             LocalDate vertragsbeginn,
-            LocalDate vertragsende,
-            List<VorauszahlungAnsicht> vorauszahlungen) {
+            LocalDate vertragsende) {
         static Ansicht von(Mietvertrag vertrag) {
-            List<VorauszahlungAnsicht> vorauszahlungen = vertrag.vorauszahlungen.stream()
-                    .sorted(Comparator.comparing(zeile -> zeile.jahr))
-                    .map(zeile -> new VorauszahlungAnsicht(zeile.jahr, zeile.betrag))
-                    .toList();
             return new Ansicht(
                     vertrag.id,
                     vertrag.mieteinheit.id,
                     vertrag.mieteinheit.gebaeude.kuerzel,
                     vertrag.mieteinheit.bezeichnung,
                     vertrag.mieter.id,
+                    mieterName(vertrag.mieter),
                     vertrag.vertragsbeginn,
-                    vertrag.vertragsende,
-                    vorauszahlungen);
+                    vertrag.vertragsende);
+        }
+
+        private static String mieterName(Mieter mieter) {
+            if (mieter == null || mieter.personen == null || mieter.personen.isEmpty()) {
+                return null;
+            }
+            return mieter.personen.stream()
+                    .map(person -> person.vorname + " " + person.nachname)
+                    .collect(Collectors.joining(", "));
         }
     }
 }

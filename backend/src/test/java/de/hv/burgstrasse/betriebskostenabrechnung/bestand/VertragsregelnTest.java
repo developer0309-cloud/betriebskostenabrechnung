@@ -5,14 +5,30 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class VertragsregelnTest {
     @Test
-    void identifikationEnthaeltKuerzelEinheitUndTag() {
-        LocalDate tag = LocalDate.of(2026, 11, 23);
-        assertEquals("VH-EG-2026-11-23", Vertragsregeln.identifikation("VH", "EG", tag));
-        assertEquals("HH-1. OG-2026-11-23", Vertragsregeln.identifikation("HH", "1. OG", tag));
+    void identifikationEnthaeltKuerzelEinheitUndNummer() {
+        assertEquals("VH-EG-1", Vertragsregeln.identifikation("VH", "EG", 1));
+        assertEquals("HH-1. OG-12", Vertragsregeln.identifikation("HH", "1. OG", 12));
+    }
+
+    @Test
+    void nummerWirdAusIdentifikationGelesen() {
+        assertEquals(Optional.of(1L), Vertragsregeln.nummerAus("VH-EG-1"));
+        assertEquals(Optional.of(12L), Vertragsregeln.nummerAus("HH-1. OG-12"));
+        assertEquals(Optional.empty(), Vertragsregeln.nummerAus("VH-EG-2026-11-23"));
+        assertEquals(Optional.empty(), Vertragsregeln.nummerAus(null));
+    }
+
+    @Test
+    void naechsteNummerIstGlobalFortlaufend() {
+        assertEquals(1L, Vertragsregeln.naechsteNummer(List.of()));
+        assertEquals(4L, Vertragsregeln.naechsteNummer(List.of("VH-EG-1", "HH-Lager-3", "VH-DG-2")));
+        assertEquals(1L, Vertragsregeln.naechsteNummer(List.of("VH-EG-2026-11-23")));
     }
 
     @Test
