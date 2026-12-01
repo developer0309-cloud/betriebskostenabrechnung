@@ -1,0 +1,45 @@
+package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
+
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.http.ContentType;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+class KostenartResourceTest {
+    @Test
+    void bekannteKostenartenWerdenAufgelistet() {
+        String token = token();
+        given()
+                .header("Authorization", "Bearer " + token)
+                .when()
+                .get("/api/kostenarten")
+                .then()
+                .statusCode(200)
+                .body("", hasSize(3))
+                .body("[0].name", equalTo("Allgemeinstrom"))
+                .body("[0].beschreibung", equalTo(
+                        "Allgemeinstrom abzgl. Betriebsstromkosten Heizung VH und abzgl. Betriebsstromkosten Heizung HH"))
+                .body("[1].name", equalTo("BetriebsstromHzHH"))
+                .body("[1].beschreibung", equalTo(
+                        "Betriebsstrom Heizung HH. Ergibt sich aus 3% der Brennstoffkosten für das Hinterhaus"))
+                .body("[2].name", equalTo("BetriebsstromHzVH"))
+                .body("[2].beschreibung", equalTo(
+                        "Betriebsstrom Heizung VH. Ergibt sich aus 3% der Brennstoffkosten für das Vorderhaus"));
+    }
+
+    private static String token() {
+        return given()
+                .contentType(ContentType.JSON)
+                .body("{\"benutzername\":\"eigentuemer\",\"passwort\":\"bitte-aendern\"}")
+                .when()
+                .post("/api/auth/login")
+                .then()
+                .statusCode(200)
+                .extract()
+                .path("token");
+    }
+}

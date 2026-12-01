@@ -25,7 +25,8 @@ public class MieteinheitResource {
     @GET
     public List<Ansicht> list() {
         CriteriaBuilder<Mieteinheit> query = criteriaBuilderFactory.create(entityManager, Mieteinheit.class);
-        return query.orderByAsc("gebaeude.kuerzel").orderByAsc("id").getResultList().stream()
+        // VH vor HH (Gebäude-ID laut Seed); innerhalb des Hauses unverändert nach Mieteinheit-ID.
+        return query.orderByAsc("gebaeude.id").orderByAsc("id").getResultList().stream()
                 .map(Ansicht::von)
                 .toList();
     }
@@ -41,7 +42,7 @@ public class MieteinheitResource {
             return new Ansicht(
                     einheit.id,
                     einheit.gebaeude.kuerzel,
-                    einheit.gebaeude.name,
+                    einheit.gebaeude.beschreibung,
                     einheit.bezeichnung,
                     einheit.wohnflaeche,
                     einheit.rauchwarnmelder);

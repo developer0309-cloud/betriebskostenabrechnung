@@ -2,16 +2,40 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
+import { Dialog } from "primereact/dialog";
 import { Dropdown } from "primereact/dropdown";
 import { InputNumber } from "primereact/inputnumber";
 import { InputText } from "primereact/inputtext";
+import { MenuItem } from "primereact/menuitem";
+import { Menubar } from "primereact/menubar";
 import { Message } from "primereact/message";
 import { MultiSelect } from "primereact/multiselect";
+import { PanelMenu } from "primereact/panelmenu";
 import { Password } from "primereact/password";
+import { Sidebar } from "primereact/sidebar";
 import { ApiFehler, api, tokenLesen, tokenSetzen } from "./api";
 import paket from "../package.json";
 
-type Seite = "personen" | "mieter" | "vertraege" | "einheiten" | "belege";
+type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten";
+
+type NavEintrag = { seite: Seite; kurz: string; voll: string };
+
+const NAV_EINHEITEN: NavEintrag = { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" };
+const NAV_BESTAND: NavEintrag[] = [
+  { seite: "personen", kurz: "Personen", voll: "Natürliche Personen" },
+  { seite: "mieter", kurz: "Mieter", voll: "Mieter" },
+  { seite: "vertraege", kurz: "Verträge", voll: "Mietverträge" }
+];
+const NAV_KOSTEN: NavEintrag[] = [
+  { seite: "belege", kurz: "Belege", voll: "Kostenbelege" },
+  { seite: "vorauszahlungen", kurz: "Vorauszahlungen", voll: "Betriebskostenvorauszahlungen" }
+];
+const NAV_KATALOG: NavEintrag[] = [
+  { seite: "abrechnungsjahre", kurz: "Jahre", voll: "Abrechnungsjahre" },
+  { seite: "kostenschluessel", kurz: "Schlüssel", voll: "Kostenschlüssel" },
+  { seite: "kostenarten", kurz: "Kostenarten", voll: "Kostenarten" },
+  { seite: "konstanten", kurz: "Konstanten", voll: "Konstanten" }
+];
 
 type Person = { id: number; vorname: string; nachname: string };
 type Mieter = { id: number; personIds: number[]; personen: { vorname: string; nachname: string }[] };
@@ -23,32 +47,59 @@ type Einheit = {
   wohnflaeche: number;
   rauchwarnmelder: number;
 };
-type Vorauszahlung = { jahr: number; betrag: number };
-type VorauszahlungEntwurf = { jahr: number | null; betrag: number | null };
 type Vertrag = {
   id: string;
   mieteinheitId: number;
   kuerzel: string;
   bezeichnung: string;
   mieterId: number;
+  mieterName: string | null;
   vertragsbeginn: string;
   vertragsende: string;
-  vorauszahlungen: Vorauszahlung[];
 };
+type Vorauszahlung = {
+  id: number;
+  mieterId: number;
+  mieterName: string | null;
+  abrechnungsjahr: number;
+  betrag: number;
+};
+type KostenartZuordnung = {
+  id: number;
+  mietvertragId: string;
+  kostenart: string;
+  kostenartBeschreibung: string;
+  kostenschluessel: string;
+  kostenschluesselBeschreibung: string;
+};
+type KostenartZuordnungUebersicht = KostenartZuordnung & {
+  kuerzel: string;
+  bezeichnung: string;
+  vertragsbeginn: string;
+  mieterName: string | null;
+  gruppe?: string;
+};
+type Abrechnungsjahr = { jahr: number; von: string; bis: string };
+type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
+type Kostenschluessel = { schluesselwert: string; beschreibung: string };
+type Kostenart = { name: string; beschreibung: string };
+type Konstante = { kuerzel: string; beschreibung: string; wert: number };
 type Beleg = {
   id: number;
-  valutadatum: string;
+  abrechnungsjahr: number;
   betrag: number;
   beschreibung: string | null;
   kostenart: string;
   kennzeichen: "direkt" | "indirekt";
   mieterId: number | null;
   mieterName: string | null;
+  gebaeudeId: number | null;
+  gebaeudeKuerzel: string | null;
 };
 
 export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
-  const [seite, setSeite] = useState<Seite>("personen");
+  const [seite, setSeite] = useState<Seite>("einheiten");
   const [fehler, setFehler] = useState<string | null>(null);
 
   if (!angemeldet) {
@@ -61,31 +112,144 @@ export function App() {
   }
 
   return (
-    <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h1 style={{ fontSize: 24 }}>Betriebskostenabrechnung</h1>
+    <main style={{ maxWidth: "var(--app-page-max-width)", margin: "0 auto", padding: "var(--app-page-padding)" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--app-section-gap)", marginBottom: "var(--app-section-gap)" }}>
+        <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Betriebskostenabrechnung</h1>
         <Button label="Abmelden" outlined onClick={() => { tokenSetzen(null); setAngemeldet(false); }} />
       </header>
-      <nav style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <Button label="Personen" onClick={() => setSeite("personen")} outlined={seite !== "personen"} />
-        <Button label="Mieter" onClick={() => setSeite("mieter")} outlined={seite !== "mieter"} />
-        <Button label="Mietverträge" onClick={() => setSeite("vertraege")} outlined={seite !== "vertraege"} />
-        <Button label="Mieteinheiten" onClick={() => setSeite("einheiten")} outlined={seite !== "einheiten"} />
-        <Button label="Kosten" onClick={() => setSeite("belege")} outlined={seite !== "belege"} />
-      </nav>
-      {fehler && <Message severity="error" text={fehler} style={{ marginBottom: 12, width: "100%" }} />}
+      <Navigation seite={seite} onSeite={setSeite} />
+      {fehler && <Message severity="error" text={fehler} style={{ marginBottom: "var(--app-section-gap)", width: "100%" }} />}
       {seite === "personen" && <Personen onFehler={setFehler} />}
       {seite === "mieter" && <MieterSeite onFehler={setFehler} />}
       {seite === "vertraege" && <Vertraege onFehler={setFehler} />}
+      {seite === "vorauszahlungen" && <Vorauszahlungen onFehler={setFehler} />}
       {seite === "einheiten" && <Einheiten onFehler={setFehler} />}
+      {seite === "abrechnungsjahre" && <AbrechnungsjahreSeite onFehler={setFehler} />}
+      {seite === "kostenschluessel" && <KostenschluesselSeite onFehler={setFehler} />}
+      {seite === "kostenarten" && <KostenartenSeite onFehler={setFehler} />}
+      {seite === "konstanten" && <KonstantenSeite onFehler={setFehler} />}
       {seite === "belege" && <Belege onFehler={setFehler} />}
       <Fassung />
     </main>
   );
 }
 
+function useSchmalViewport() {
+  const [schmal, setSchmal] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 768px)");
+    const aktualisieren = () => setSchmal(media.matches);
+    aktualisieren();
+    media.addEventListener("change", aktualisieren);
+    return () => media.removeEventListener("change", aktualisieren);
+  }, []);
+  return schmal;
+}
+
+function navBefehl(eintrag: NavEintrag, onSeite: (seite: Seite) => void, aktiv: Seite, extra?: () => void): MenuItem {
+  const aktivKlasse = aktiv === eintrag.seite ? " nav-aktiv" : "";
+  return {
+    label: eintrag.kurz,
+    className: `nav-punkt${aktivKlasse}`,
+    template: (_item, options) => (
+      <a
+        href="#"
+        className={options.className}
+        title={eintrag.voll}
+        onClick={(event) => {
+          event.preventDefault();
+          options.onClick(event);
+        }}
+      >
+        <span className="p-menuitem-text">{eintrag.kurz}</span>
+      </a>
+    ),
+    command: () => {
+      onSeite(eintrag.seite);
+      extra?.();
+    }
+  };
+}
+
+function navGruppeSortiert(eintraege: NavEintrag[]): NavEintrag[] {
+  return [...eintraege].sort((links, rechts) =>
+    links.kurz.localeCompare(rechts.kurz, "de", { sensitivity: "base" })
+  );
+}
+
+function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) => void }) {
+  const schmal = useSchmalViewport();
+  const [menueOffen, setMenueOffen] = useState(false);
+  const schliessen = () => setMenueOffen(false);
+
+  const menueModell: MenuItem[] = [
+    navBefehl(NAV_EINHEITEN, onSeite, seite, schliessen),
+    {
+      label: "Bestand",
+      items: navGruppeSortiert(NAV_BESTAND).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
+    },
+    {
+      label: "Kosten",
+      items: navGruppeSortiert(NAV_KOSTEN).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
+    },
+    {
+      label: "Katalog",
+      items: navGruppeSortiert(NAV_KATALOG).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
+    }
+  ];
+
+  const aktuelleBezeichnung = [
+    NAV_EINHEITEN,
+    ...NAV_BESTAND,
+    ...NAV_KOSTEN,
+    ...NAV_KATALOG
+  ].find((eintrag) => eintrag.seite === seite)?.voll ?? "";
+
+  return (
+    <nav style={{ marginBottom: "var(--app-nav-margin)" }}>
+      <style>{`
+        .nav-aktiv > .p-menuitem-content,
+        .nav-aktiv > .p-menuitem-link,
+        .p-menubar .nav-aktiv > .p-menuitem-content .p-menuitem-text,
+        .p-panelmenu .nav-aktiv > .p-menuitem-content .p-menuitem-text {
+          font-weight: 700;
+        }
+        .p-menubar { flex-wrap: wrap; }
+        .p-menubar .p-menuitem-content.p-focus > .p-menuitem-link,
+        .p-menubar .p-menuitem-content.p-highlight > .p-menuitem-link,
+        .p-menubar .p-menuitem.p-focus > .p-menuitem-content > .p-menuitem-link,
+        .p-menubar .p-menuitem.p-highlight > .p-menuitem-content > .p-menuitem-link,
+        .p-menubar .p-menuitem-content.p-focus > .p-menuitem-link .p-menuitem-text,
+        .p-menubar .p-menuitem-content.p-highlight > .p-menuitem-link .p-menuitem-text,
+        .p-menubar .p-menuitem.p-focus > .p-menuitem-content > .p-menuitem-link .p-menuitem-text,
+        .p-menubar .p-menuitem.p-highlight > .p-menuitem-content > .p-menuitem-link .p-menuitem-text {
+          color: #ffffff;
+        }
+      `}</style>
+      {schmal ? (
+        <>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--app-section-gap)" }}>
+            <Button
+              icon="pi pi-bars"
+              aria-label="Menü öffnen"
+              outlined
+              onClick={() => setMenueOffen(true)}
+            />
+            <span style={{ fontSize: "0.9375rem", color: "var(--text-color-secondary)" }}>{aktuelleBezeichnung}</span>
+          </div>
+          <Sidebar visible={menueOffen} onHide={schliessen} position="left" style={{ width: "16rem" }} header="Menü">
+            <PanelMenu model={menueModell} style={{ width: "100%" }} />
+          </Sidebar>
+        </>
+      ) : (
+        <Menubar model={menueModell} />
+      )}
+    </nav>
+  );
+}
+
 function Fassung() {
-  return <footer style={{ marginTop: 24, textAlign: "center" }}>Version {paket.version}</footer>;
+  return <footer style={{ marginTop: "var(--app-footer-margin)", textAlign: "center", fontSize: "0.875rem" }}>Version {paket.version}</footer>;
 }
 
 function Login({ onErfolg }: { onErfolg: () => void }) {
@@ -110,8 +274,8 @@ function Login({ onErfolg }: { onErfolg: () => void }) {
   }
 
   return (
-    <form onSubmit={senden} style={{ maxWidth: 360, margin: "80px auto", display: "grid", gap: 12 }}>
-      <h1 style={{ fontSize: 24 }}>Anmeldung</h1>
+    <form onSubmit={senden} style={{ maxWidth: 360, margin: "var(--app-login-top) auto", display: "grid", gap: "var(--app-form-gap)", padding: "var(--app-page-padding)" }}>
+      <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Anmeldung</h1>
       {fehler && <Message severity="error" text={fehler} />}
       <label>
         Benutzername
@@ -302,33 +466,109 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
   const [mieterId, setMieterId] = useState<number | null>(null);
   const [beginn, setBeginn] = useState("");
   const [ende, setEnde] = useState("");
-  const [vorauszahlungen, setVorauszahlungen] = useState<VorauszahlungEntwurf[]>([]);
   const [bearbeitung, setBearbeitung] = useState<string | null>(null);
+  const [umlageVertragId, setUmlageVertragId] = useState<string | null>(null);
+  const [zuordnungen, setZuordnungen] = useState<KostenartZuordnung[]>([]);
+  const [kostenarten, setKostenarten] = useState<Kostenart[]>([]);
+  const [schluessel, setSchluessel] = useState<Kostenschluessel[]>([]);
+  const [umlageKostenart, setUmlageKostenart] = useState<string | null>(null);
+  const [umlageSchluessel, setUmlageSchluessel] = useState<string | null>(null);
+  const [umlageFehler, setUmlageFehler] = useState<string | null>(null);
+  const [uebersichtOffen, setUebersichtOffen] = useState(false);
+  const [uebersichtZeilen, setUebersichtZeilen] = useState<KostenartZuordnungUebersicht[]>([]);
+  const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
 
   async function laden() {
     try {
-      setListe(await api<Vertrag[]>("/api/mietvertraege"));
-      setEinheiten(await api<Einheit[]>("/api/mieteinheiten"));
-      setMieter(await api<Mieter[]>("/api/mieter"));
+      const [vertraege, mieteinheiten, mieterListe] = await Promise.all([
+        api<Vertrag[]>("/api/mietvertraege"),
+        api<Einheit[]>("/api/mieteinheiten"),
+        api<Mieter[]>("/api/mieter")
+      ]);
+      setListe(vertraege);
+      setEinheiten(mieteinheiten);
+      setMieter(mieterListe);
       onFehler(null);
     } catch (error) {
       onFehler(text(error));
     }
   }
 
+  async function umlageLaden(vertragId: string) {
+    try {
+      const [zeilen, arten, schluesselListe] = await Promise.all([
+        api<KostenartZuordnung[]>(`/api/mietvertraege/${encodeURIComponent(vertragId)}/kostenart-zuordnungen`),
+        api<Kostenart[]>("/api/kostenarten"),
+        api<Kostenschluessel[]>("/api/kostenschluessel")
+      ]);
+      setZuordnungen(zeilen);
+      setKostenarten(arten);
+      setSchluessel(schluesselListe);
+      setUmlageFehler(null);
+    } catch (error) {
+      setUmlageFehler(text(error));
+    }
+  }
+
+  async function uebersichtLaden() {
+    try {
+      const zeilen = await api<KostenartZuordnungUebersicht[]>("/api/mietvertraege/kostenart-zuordnungen");
+      setUebersichtZeilen(zeilen.map((zeile) => ({
+        ...zeile,
+        gruppe: `${zeile.kuerzel} · ${zeile.bezeichnung}|${zeile.vertragsbeginn}|${zeile.mieterName ?? ""}`
+      })));
+      setUebersichtFehler(null);
+    } catch (error) {
+      setUebersichtFehler(text(error));
+    }
+  }
+
   useEffect(() => { void laden(); }, []);
 
-  function zeileAendern(index: number, aenderung: Partial<VorauszahlungEntwurf>) {
-    setVorauszahlungen(vorauszahlungen.map((eintrag, i) => i === index ? { ...eintrag, ...aenderung } : eintrag));
+  useEffect(() => {
+    if (umlageVertragId == null) {
+      setZuordnungen([]);
+      setUmlageKostenart(null);
+      setUmlageSchluessel(null);
+      setUmlageFehler(null);
+      return;
+    }
+    void umlageLaden(umlageVertragId);
+  }, [umlageVertragId]);
+
+  useEffect(() => {
+    if (!uebersichtOffen) {
+      setUebersichtZeilen([]);
+      setUebersichtFehler(null);
+      return;
+    }
+    void uebersichtLaden();
+  }, [uebersichtOffen]);
+
+  function leeren() {
+    setBearbeitung(null);
+    setEinheitId(null);
+    setMieterId(null);
+    setBeginn("");
+    setEnde("");
   }
 
-  function mieterName(vertrag: Vertrag) {
-    const eintrag = mieter.find((kandidat) => kandidat.id === vertrag.mieterId);
-    if (!eintrag || eintrag.personen.length === 0) {
-      return "—";
-    }
-    return eintrag.personen.map((person) => `${person.vorname} ${person.nachname}`).join(", ");
+  function umlageSchliessen() {
+    setUmlageVertragId(null);
+    setUmlageKostenart(null);
+    setUmlageSchluessel(null);
+    setUmlageFehler(null);
   }
+
+  function uebersichtSchliessen() {
+    setUebersichtOffen(false);
+    setUebersichtFehler(null);
+  }
+
+  const umlageVertrag = liste.find((vertrag) => vertrag.id === umlageVertragId) ?? null;
+  const freieKostenarten = kostenarten.filter(
+    (art) => !zuordnungen.some((zeile) => zeile.kostenart === art.name)
+  );
 
   return (
     <section>
@@ -338,8 +578,7 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           mieteinheitId: einheitId,
           mieterId,
           vertragsbeginn: beginn,
-          vertragsende: ende,
-          vorauszahlungen
+          vertragsende: ende
         });
         try {
           if (bearbeitung) {
@@ -347,7 +586,7 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           } else {
             await api("/api/mietvertraege", { method: "POST", body });
           }
-          setBearbeitung(null);
+          leeren();
           await laden();
         } catch (error) {
           onFehler(text(error));
@@ -358,10 +597,11 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           options={einheiten}
           optionValue="id"
           optionLabel="bezeichnung"
-          itemTemplate={(einheit: Einheit) => `${einheit.kuerzel} ${einheit.bezeichnung}`}
-          valueTemplate={(einheit: Einheit | null) => einheit ? `${einheit.kuerzel} ${einheit.bezeichnung}` : "Wohneinheit"}
+          itemTemplate={(einheit: Einheit) => `${einheit.kuerzel} · ${einheit.bezeichnung}`}
+          valueTemplate={(einheit: Einheit | null) => einheit ? `${einheit.kuerzel} · ${einheit.bezeichnung}` : "Mieteinheit"}
           onChange={(e) => setEinheitId(e.value)}
-          placeholder="Wohneinheit"
+          placeholder="Mieteinheit"
+          aria-label="Mieteinheit"
           disabled={bearbeitung != null}
         />
         <Dropdown
@@ -382,58 +622,59 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           Bis
           <InputText type="date" value={ende} onChange={(e) => setEnde(e.target.value)} aria-label="Bis" />
         </label>
-        <div style={{ gridColumn: "1 / -1", display: "grid", gap: 8, justifyItems: "start" }}>
-          {vorauszahlungen.map((eintrag, index) => (
-            <span key={index} style={{ display: "flex", gap: 8 }}>
-              <InputNumber
-                value={eintrag.jahr}
-                onValueChange={(e) => zeileAendern(index, { jahr: e.value ?? null })}
-                useGrouping={false}
-                min={1}
-                max={9999}
-                placeholder="Jahr"
-                aria-label="Jahr"
-              />
-              <InputNumber
-                value={eintrag.betrag}
-                onValueChange={(e) => zeileAendern(index, { betrag: e.value ?? null })}
-                mode="decimal"
-                minFractionDigits={2}
-                locale="de-DE"
-                placeholder="Geleistete Vorauszahlung"
-                aria-label="Geleistete Vorauszahlung"
-              />
-              <Button type="button" label="Entfernen" outlined onClick={() => setVorauszahlungen(vorauszahlungen.filter((_, i) => i !== index))} />
-            </span>
-          ))}
-          <Button type="button" label="Jahr hinzufügen" outlined onClick={() => setVorauszahlungen([...vorauszahlungen, { jahr: null, betrag: null }])} />
+        <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "center" }}>
           <Button type="submit" label={bearbeitung ? "Speichern" : "Vertrag anlegen"} />
+          {bearbeitung != null && (
+            <Button type="button" label="Abbrechen" outlined onClick={() => { onFehler(null); leeren(); }} />
+          )}
         </div>
       </form>
+      <div style={{ ...volleBreite, display: "flex", justifyContent: "flex-start", marginBottom: "var(--app-section-gap, 8px)" }}>
+        <Button
+          label="Übersicht"
+          outlined
+          onClick={() => {
+            onFehler(null);
+            setUebersichtFehler(null);
+            setUebersichtOffen(true);
+          }}
+        />
+      </div>
       <DataTable value={liste} emptyMessage="Keine Mietverträge" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Identifikation" />
-        <Column header="Mieteinheit" body={(vertrag: Vertrag) => `${vertrag.kuerzel} ${vertrag.bezeichnung}`} />
-        <Column header="Mieter" body={(vertrag: Vertrag) => mieterName(vertrag)} />
+        <Column header="Mieteinheit" body={(vertrag: Vertrag) => `${vertrag.kuerzel} · ${vertrag.bezeichnung}`} />
+        <Column header="Mieter" body={(vertrag: Vertrag) => vertrag.mieterName || "—"} />
         <Column header="Von" body={(vertrag: Vertrag) => deutschesDatum(vertrag.vertragsbeginn)} />
         <Column header="Bis" body={(vertrag: Vertrag) => deutschesDatum(vertrag.vertragsende)} />
-        <Column header="Vorauszahlung je Jahr" body={(vertrag: Vertrag) =>
-          vertrag.vorauszahlungen.length === 0
-            ? "—"
-            : vertrag.vorauszahlungen.map((eintrag) => `${eintrag.jahr}: ${eintrag.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`).join(", ")
-        } />
         <Column header="" body={(vertrag: Vertrag) => (
-          <span style={{ display: "flex", gap: 8 }}>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button label="Ändern" outlined onClick={() => {
             setBearbeitung(vertrag.id);
             setEinheitId(vertrag.mieteinheitId);
             setMieterId(vertrag.mieterId);
             setBeginn(vertrag.vertragsbeginn);
             setEnde(vertrag.vertragsende);
-            setVorauszahlungen(vertrag.vorauszahlungen.map((eintrag) => ({ ...eintrag })));
           }} />
+          <Button
+            label="Umlage"
+            outlined
+            onClick={() => {
+              onFehler(null);
+              setUmlageFehler(null);
+              setUmlageKostenart(null);
+              setUmlageSchluessel(null);
+              setUmlageVertragId(vertrag.id);
+            }}
+          />
           <Button label="Löschen" outlined severity="danger" onClick={async () => {
             try {
               await api(`/api/mietvertraege/${encodeURIComponent(vertrag.id)}`, { method: "DELETE" });
+              if (bearbeitung === vertrag.id) {
+                leeren();
+              }
+              if (umlageVertragId === vertrag.id) {
+                umlageSchliessen();
+              }
               await laden();
             } catch (error) {
               onFehler(text(error));
@@ -442,44 +683,165 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           </span>
         )} />
       </DataTable>
+      <Dialog
+        header="Umlagen-Übersicht"
+        visible={uebersichtOffen}
+        onHide={uebersichtSchliessen}
+        style={{ width: "min(1100px, 96vw)" }}
+        breakpoints={{ "960px": "96vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+          <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+            Kostenart und Kostenschlüssel aller Verträge, gruppiert nach Mieteinheit, Von und Mieter.
+          </p>
+          {uebersichtFehler && <Message severity="error" text={uebersichtFehler} style={{ marginBottom: 12, width: "100%" }} />}
+          <DataTable
+            value={uebersichtZeilen}
+            emptyMessage="Keine Umlage-Zuordnungen"
+            rowGroupMode="subheader"
+            groupRowsBy="gruppe"
+            style={{ width: "100%", maxWidth: "100%" }}
+            tableStyle={{ width: "100%", tableLayout: "fixed" }}
+            rowGroupHeaderTemplate={(zeile: KostenartZuordnungUebersicht) => (
+              <span style={{ fontWeight: 600 }}>
+                {`${zeile.kuerzel} · ${zeile.bezeichnung}`}
+                {" · Von "}
+                {deutschesDatum(zeile.vertragsbeginn)}
+                {" · "}
+                {zeile.mieterName || "—"}
+              </span>
+            )}
+          >
+            <Column field="kostenart" header="Kostenart" style={{ width: "45%", overflowWrap: "anywhere" }} />
+            <Column field="kostenschluessel" header="Kostenschlüssel" style={{ width: "55%", overflowWrap: "anywhere" }} />
+          </DataTable>
+        </div>
+      </Dialog>
+      <Dialog
+        header={umlageVertrag ? `Umlage für ${umlageVertrag.id}` : "Umlage"}
+        visible={umlageVertrag != null}
+        onHide={umlageSchliessen}
+        style={{ width: "min(1100px, 96vw)" }}
+        breakpoints={{ "960px": "96vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        {umlageVertrag && (
+          <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+            <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+              Welche Kostenart nach welchem Kostenschlüssel umgelegt wird. Jede Kostenart nur einmal.
+            </p>
+            {umlageFehler && <Message severity="error" text={umlageFehler} style={{ marginBottom: 12, width: "100%" }} />}
+            <form onSubmit={async (event) => {
+              event.preventDefault();
+              setUmlageFehler(null);
+              try {
+                await api(`/api/mietvertraege/${encodeURIComponent(umlageVertrag.id)}/kostenart-zuordnungen`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    kostenart: umlageKostenart,
+                    kostenschluessel: umlageSchluessel
+                  })
+                });
+                setUmlageKostenart(null);
+                setUmlageSchluessel(null);
+                await umlageLaden(umlageVertrag.id);
+              } catch (error) {
+                setUmlageFehler(text(error));
+              }
+            }} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12, width: "100%", maxWidth: "100%" }}>
+              <Dropdown
+                value={umlageKostenart}
+                options={freieKostenarten}
+                optionValue="name"
+                optionLabel="name"
+                itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
+                valueTemplate={(art: Kostenart | null) => art ? art.name : (freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart")}
+                onChange={(e) => setUmlageKostenart(e.value)}
+                placeholder={freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart"}
+                aria-label="Kostenart für Umlage"
+                disabled={freieKostenarten.length === 0}
+                appendTo="self"
+                style={{ width: "100%" }}
+              />
+              <Dropdown
+                value={umlageSchluessel}
+                options={schluessel}
+                optionValue="schluesselwert"
+                optionLabel="schluesselwert"
+                itemTemplate={(eintrag: Kostenschluessel) => `${eintrag.schluesselwert} · ${eintrag.beschreibung}`}
+                valueTemplate={(eintrag: Kostenschluessel | null) => eintrag ? eintrag.schluesselwert : "Kostenschlüssel"}
+                onChange={(e) => setUmlageSchluessel(e.value)}
+                placeholder="Kostenschlüssel"
+                aria-label="Kostenschlüssel für Umlage"
+                appendTo="self"
+                style={{ width: "100%" }}
+              />
+              <Button
+                type="submit"
+                label="Zuordnung anlegen"
+                style={{ gridColumn: "1 / -1", justifySelf: "center" }}
+                disabled={freieKostenarten.length === 0}
+              />
+            </form>
+            <DataTable
+              value={zuordnungen}
+              emptyMessage="Keine Umlage-Zuordnungen"
+              style={{ width: "100%", maxWidth: "100%" }}
+              tableStyle={{ width: "100%", tableLayout: "fixed" }}
+            >
+              <Column field="kostenart" header="Kostenart" style={{ width: "26%", overflowWrap: "anywhere" }} />
+              <Column field="kostenschluessel" header="Kostenschlüssel" style={{ width: "20%", overflowWrap: "anywhere" }} />
+              <Column
+                header="Beschreibung"
+                body={(zeile: KostenartZuordnung) => zeile.kostenschluesselBeschreibung}
+                style={{ width: "38%", overflowWrap: "anywhere", whiteSpace: "normal" }}
+              />
+              <Column header="" style={{ width: "16%" }} body={(zeile: KostenartZuordnung) => (
+                <Button label="Löschen" outlined severity="danger" onClick={async () => {
+                  setUmlageFehler(null);
+                  try {
+                    await api(
+                      `/api/mietvertraege/${encodeURIComponent(umlageVertrag.id)}/kostenart-zuordnungen/${zeile.id}`,
+                      { method: "DELETE" }
+                    );
+                    await umlageLaden(umlageVertrag.id);
+                  } catch (error) {
+                    setUmlageFehler(text(error));
+                  }
+                }} />
+              )} />
+            </DataTable>
+          </div>
+        )}
+      </Dialog>
     </section>
   );
 }
 
-function Einheiten({ onFehler }: { onFehler: (meldung: string | null) => void }) {
-  const [liste, setListe] = useState<Einheit[]>([]);
-  useEffect(() => {
-    api<Einheit[]>("/api/mieteinheiten").then(setListe).catch((error) => onFehler(text(error)));
-  }, []);
-  return (
-    <DataTable value={liste} emptyMessage="Keine Mieteinheiten" style={volleBreite} tableStyle={{ width: "100%" }}>
-      <Column field="kuerzel" header="Kürzel" />
-      <Column field="gebaeude" header="Gebäude" />
-      <Column field="bezeichnung" header="Bezeichnung" />
-      <Column field="wohnflaeche" header="Wohnfläche" />
-      <Column field="rauchwarnmelder" header="Rauchwarnmelder" />
-    </DataTable>
-  );
-}
-
-function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
-  const [liste, setListe] = useState<Beleg[]>([]);
-  const [kostenarten, setKostenarten] = useState<string[]>([]);
+function Vorauszahlungen({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Vorauszahlung[]>([]);
   const [mieter, setMieter] = useState<Mieter[]>([]);
-  const [valutadatum, setValutadatum] = useState("");
-  const [betrag, setBetrag] = useState<number | null>(null);
-  const [beschreibung, setBeschreibung] = useState("");
-  const [kostenart, setKostenart] = useState<string | null>(null);
-  const [kennzeichen, setKennzeichen] = useState<"direkt" | "indirekt" | null>(null);
+  const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
   const [mieterId, setMieterId] = useState<number | null>(null);
+  const [abrechnungsjahr, setAbrechnungsjahr] = useState<number | null>(null);
+  const [betrag, setBetrag] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
-  const indirekteKostenarten = kostenarten.filter((art) => art !== "Direkte Kosten");
 
   async function laden() {
     try {
-      setListe(await api<Beleg[]>("/api/belege"));
-      setKostenarten(await api<string[]>("/api/belege/kostenarten"));
-      setMieter(await api<Mieter[]>("/api/mieter"));
+      const [zeilen, mieterListe, jahreListe] = await Promise.all([
+        api<Vorauszahlung[]>("/api/betriebskostenvorauszahlungen"),
+        api<Mieter[]>("/api/mieter"),
+        api<Abrechnungsjahr[]>("/api/abrechnungsjahre")
+      ]);
+      setListe(zeilen);
+      setMieter(mieterListe);
+      setJahre(jahreListe);
       onFehler(null);
     } catch (error) {
       onFehler(text(error));
@@ -490,12 +852,231 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
 
   function leeren() {
     setBearbeitung(null);
-    setValutadatum("");
+    setMieterId(null);
+    setAbrechnungsjahr(null);
+    setBetrag(null);
+  }
+
+  return (
+    <section>
+      <form onSubmit={async (event) => {
+        event.preventDefault();
+        onFehler(null);
+        const body = JSON.stringify({ mieterId, abrechnungsjahr, betrag });
+        try {
+          if (bearbeitung != null) {
+            await api(`/api/betriebskostenvorauszahlungen/${bearbeitung}`, { method: "PUT", body });
+          } else {
+            await api("/api/betriebskostenvorauszahlungen", { method: "POST", body });
+          }
+          leeren();
+          await laden();
+        } catch (error) {
+          onFehler(text(error));
+        }
+      }} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
+        {bearbeitung != null && <span style={{ gridColumn: "1 / -1" }}>Vorauszahlung {bearbeitung} ändern</span>}
+        <Dropdown
+          value={mieterId}
+          options={mieter}
+          optionValue="id"
+          optionLabel="id"
+          itemTemplate={(eintrag: Mieter) => eintrag.personen.map((p) => `${p.vorname} ${p.nachname}`).join(", ")}
+          valueTemplate={(eintrag: Mieter | null) => eintrag ? eintrag.personen.map((p) => `${p.vorname} ${p.nachname}`).join(", ") : "Mieter"}
+          onChange={(e) => setMieterId(e.value)}
+          placeholder="Mieter"
+          aria-label="Mieter"
+        />
+        <Dropdown
+          value={abrechnungsjahr}
+          options={jahre}
+          optionValue="jahr"
+          optionLabel="jahr"
+          onChange={(e) => setAbrechnungsjahr(e.value)}
+          placeholder="Abrechnungsjahr"
+          aria-label="Abrechnungsjahr"
+        />
+        <InputNumber
+          value={betrag}
+          onValueChange={(e) => setBetrag(e.value ?? null)}
+          mode="currency"
+          currency="EUR"
+          locale="de-DE"
+          min={0}
+          minFractionDigits={2}
+          maxFractionDigits={2}
+          placeholder="Betrag"
+          aria-label="Betrag"
+        />
+        <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "center" }}>
+          <Button type="submit" label={bearbeitung != null ? "Speichern" : "Vorauszahlung anlegen"} />
+          {bearbeitung != null && (
+            <Button type="button" label="Abbrechen" outlined onClick={() => { onFehler(null); leeren(); }} />
+          )}
+        </div>
+      </form>
+      <DataTable value={liste} emptyMessage="Keine Betriebskostenvorauszahlungen" style={volleBreite} tableStyle={{ width: "100%" }}>
+        <Column field="abrechnungsjahr" header="Abrechnungsjahr" />
+        <Column header="Betrag" body={(zeile: Vorauszahlung) => `${zeile.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`} />
+        <Column header="Mieter" body={(zeile: Vorauszahlung) => zeile.mieterName || "—"} />
+        <Column header="" body={(zeile: Vorauszahlung) => (
+          <span style={{ display: "flex", gap: 8 }}>
+            <Button label="Ändern" outlined onClick={() => {
+              onFehler(null);
+              setBearbeitung(zeile.id);
+              setMieterId(zeile.mieterId);
+              setAbrechnungsjahr(zeile.abrechnungsjahr);
+              setBetrag(zeile.betrag);
+            }} />
+            <Button label="Löschen" outlined severity="danger" onClick={async () => {
+              onFehler(null);
+              try {
+                await api(`/api/betriebskostenvorauszahlungen/${zeile.id}`, { method: "DELETE" });
+                if (bearbeitung === zeile.id) {
+                  leeren();
+                }
+                await laden();
+              } catch (error) {
+                onFehler(text(error));
+              }
+            }} />
+          </span>
+        )} />
+      </DataTable>
+    </section>
+  );
+}
+
+function AbrechnungsjahreSeite({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Abrechnungsjahr[]>([]);
+  useEffect(() => {
+    api<Abrechnungsjahr[]>("/api/abrechnungsjahre")
+      .then((zeilen) => {
+        setListe(zeilen);
+        onFehler(null);
+      })
+      .catch((error) => onFehler(text(error)));
+  }, []);
+  return (
+    <DataTable value={liste} emptyMessage="Keine Abrechnungsjahre" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <Column field="jahr" header="Jahr" />
+      <Column header="Von" body={(zeile: Abrechnungsjahr) => deutschesDatum(zeile.von)} />
+      <Column header="Bis" body={(zeile: Abrechnungsjahr) => deutschesDatum(zeile.bis)} />
+    </DataTable>
+  );
+}
+
+function Einheiten({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Einheit[]>([]);
+  useEffect(() => {
+    api<Einheit[]>("/api/mieteinheiten").then(setListe).catch((error) => onFehler(text(error)));
+  }, []);
+  return (
+    <DataTable value={liste} emptyMessage="Keine Mieteinheiten" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <Column header="Haus" body={(einheit: Einheit) => `${einheit.kuerzel} · ${einheit.gebaeude}`} />
+      <Column field="bezeichnung" header="ID" />
+      <Column field="wohnflaeche" header="Wohnfläche" />
+      <Column field="rauchwarnmelder" header="Rauchwarnmelder" />
+    </DataTable>
+  );
+}
+
+function KostenschluesselSeite({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Kostenschluessel[]>([]);
+  useEffect(() => {
+    api<Kostenschluessel[]>("/api/kostenschluessel")
+      .then((zeilen) => {
+        setListe(zeilen);
+        onFehler(null);
+      })
+      .catch((error) => onFehler(text(error)));
+  }, []);
+  return (
+    <DataTable value={liste} emptyMessage="Keine Kostenschlüssel" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <Column field="schluesselwert" header="Schlüsselwert" />
+      <Column field="beschreibung" header="Beschreibung" />
+    </DataTable>
+  );
+}
+
+function KostenartenSeite({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Kostenart[]>([]);
+  useEffect(() => {
+    api<Kostenart[]>("/api/kostenarten")
+      .then((zeilen) => {
+        setListe(zeilen);
+        onFehler(null);
+      })
+      .catch((error) => onFehler(text(error)));
+  }, []);
+  return (
+    <DataTable value={liste} emptyMessage="Keine Kostenarten" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <Column field="name" header="Name" />
+      <Column field="beschreibung" header="Beschreibung" />
+    </DataTable>
+  );
+}
+
+function KonstantenSeite({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Konstante[]>([]);
+  useEffect(() => {
+    api<Konstante[]>("/api/konstanten")
+      .then((zeilen) => {
+        setListe(zeilen);
+        onFehler(null);
+      })
+      .catch((error) => onFehler(text(error)));
+  }, []);
+  return (
+    <DataTable value={liste} emptyMessage="Keine Konstanten" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <Column field="kuerzel" header="Kürzel" />
+      <Column field="beschreibung" header="Beschreibung" />
+      <Column field="wert" header="Wert" />
+    </DataTable>
+  );
+}
+
+function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
+  const [liste, setListe] = useState<Beleg[]>([]);
+  const [kostenarten, setKostenarten] = useState<Kostenart[]>([]);
+  const [mieter, setMieter] = useState<Mieter[]>([]);
+  const [gebaeude, setGebaeude] = useState<Gebaeude[]>([]);
+  const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
+  const [abrechnungsjahr, setAbrechnungsjahr] = useState<number | null>(null);
+  const [betrag, setBetrag] = useState<number | null>(null);
+  const [beschreibung, setBeschreibung] = useState("");
+  const [kostenart, setKostenart] = useState<string | null>(null);
+  const [kennzeichen, setKennzeichen] = useState<"direkt" | "indirekt" | null>(null);
+  const [mieterId, setMieterId] = useState<number | null>(null);
+  const [gebaeudeId, setGebaeudeId] = useState<number | null>(null);
+  const [bearbeitung, setBearbeitung] = useState<number | null>(null);
+  const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
+  const direkteKostenarten = kostenarten.filter((art) => art.name === "Direkte Kosten");
+
+  async function laden() {
+    try {
+      setListe(await api<Beleg[]>("/api/belege"));
+      setKostenarten((await api<Kostenart[]>("/api/kostenarten")).sort((links, rechts) => links.name.localeCompare(rechts.name, "de")));
+      setMieter(await api<Mieter[]>("/api/mieter"));
+      setGebaeude(await api<Gebaeude[]>("/api/gebaeude"));
+      setJahre(await api<Abrechnungsjahr[]>("/api/abrechnungsjahre"));
+      onFehler(null);
+    } catch (error) {
+      onFehler(text(error));
+    }
+  }
+
+  useEffect(() => { void laden(); }, []);
+
+  function leeren() {
+    setBearbeitung(null);
+    setAbrechnungsjahr(null);
     setBetrag(null);
     setBeschreibung("");
     setKostenart(null);
     setKennzeichen(null);
     setMieterId(null);
+    setGebaeudeId(null);
   }
 
   return (
@@ -504,12 +1085,13 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         event.preventDefault();
         const direkt = kennzeichen === "direkt";
         const body = JSON.stringify({
-          valutadatum,
+          abrechnungsjahr,
           betrag,
           beschreibung,
-          kostenart: direkt ? "Direkte Kosten" : kostenart,
+          kostenart,
           kennzeichen,
-          mieterId: direkt ? mieterId : null
+          mieterId: direkt ? mieterId : null,
+          gebaeudeId
         });
         try {
           if (bearbeitung != null) {
@@ -524,20 +1106,14 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         }
       }} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12 }}>
         {bearbeitung != null && <span style={{ gridColumn: "1 / -1" }}>Beleg {bearbeitung}</span>}
-        <InputText
-          type={valutadatum ? "date" : "text"}
-          value={valutadatum}
-          placeholder="Valutadatum"
-          aria-label="Valutadatum"
-          onFocus={(event) => {
-            event.currentTarget.type = "date";
-          }}
-          onBlur={(event) => {
-            if (!event.currentTarget.value) {
-              event.currentTarget.type = "text";
-            }
-          }}
-          onChange={(e) => setValutadatum(e.target.value)}
+        <Dropdown
+          value={abrechnungsjahr}
+          options={jahre}
+          optionValue="jahr"
+          optionLabel="jahr"
+          onChange={(e) => setAbrechnungsjahr(e.value)}
+          placeholder="Abrechnungsjahr"
+          aria-label="Abrechnungsjahr"
         />
         <InputNumber value={betrag} onValueChange={(e) => setBetrag(e.value ?? null)} mode="decimal" minFractionDigits={2} locale="de-DE" placeholder="Betrag" aria-label="Betrag" />
         <InputText value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="Beschreibung" aria-label="Beschreibung" />
@@ -552,7 +1128,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           onChange={(e) => {
             setKennzeichen(e.value);
             if (e.value === "direkt") {
-              setKostenart("Direkte Kosten");
+              setKostenart(direkteKostenarten[0]?.name ?? null);
             } else {
               setMieterId(null);
               setKostenart((bisher) => bisher === "Direkte Kosten" ? null : bisher);
@@ -562,12 +1138,38 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           aria-label="Kennzeichen"
         />
         <Dropdown
-          value={kennzeichen === "direkt" ? "Direkte Kosten" : kostenart}
-          options={kennzeichen === "direkt" ? ["Direkte Kosten"] : indirekteKostenarten}
-          onChange={(e) => setKostenart(e.value)}
-          placeholder="Kostenart"
+          value={kennzeichen === "direkt" ? (direkteKostenarten[0]?.name ?? null) : kostenart}
+          options={kennzeichen === "direkt" ? direkteKostenarten : indirekteKostenarten}
+          optionValue="name"
+          optionLabel="name"
+          itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
+          valueTemplate={(art: Kostenart | null) => art ? art.name : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
+          onChange={(e) => {
+            const art = e.value as string | null;
+            setKostenart(art);
+            const kuerzel = hausKuerzelAusKostenart(art);
+            if (kuerzel) {
+              const haus = gebaeude.find((eintrag) => eintrag.kuerzel === kuerzel);
+              if (haus) {
+                setGebaeudeId(haus.id);
+              }
+            }
+          }}
+          placeholder={kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"}
           aria-label="Kostenart"
-          disabled={kennzeichen !== "indirekt"}
+          disabled={kennzeichen !== "indirekt" || indirekteKostenarten.length === 0}
+        />
+        <Dropdown
+          value={gebaeudeId}
+          options={gebaeude}
+          optionValue="id"
+          optionLabel="kuerzel"
+          itemTemplate={(haus: Gebaeude) => `${haus.kuerzel} · ${haus.beschreibung}`}
+          valueTemplate={(haus: Gebaeude | null) => haus ? `${haus.kuerzel} · ${haus.beschreibung}` : "Haus (optional)"}
+          onChange={(e) => setGebaeudeId(e.value ?? null)}
+          placeholder="Haus (optional)"
+          aria-label="Haus"
+          showClear
         />
         {kennzeichen === "direkt" && (
           <Dropdown
@@ -582,26 +1184,33 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
             aria-label="Mieter"
           />
         )}
-        <Button type="submit" label={bearbeitung != null ? "Speichern" : "Beleg anlegen"} style={{ gridColumn: "1 / -1", justifySelf: "center" }} />
+        <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "center" }}>
+          <Button type="submit" label={bearbeitung != null ? "Speichern" : "Beleg anlegen"} />
+          {bearbeitung != null && (
+            <Button type="button" label="Abbrechen" outlined onClick={() => { onFehler(null); leeren(); }} />
+          )}
+        </div>
       </form>
-      <DataTable value={liste} sortField="id" sortOrder={1} emptyMessage="Keine Belege" style={volleBreite} tableStyle={{ width: "100%" }}>
+      <DataTable value={liste} emptyMessage="Keine Belege" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Beleg" />
-        <Column header="Valutadatum" body={(beleg: Beleg) => deutschesDatum(beleg.valutadatum)} />
+        <Column field="abrechnungsjahr" header="Abrechnungsjahr" />
         <Column header="Betrag" body={(beleg: Beleg) => `${beleg.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`} />
         <Column field="beschreibung" header="Beschreibung" />
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
         <Column field="kostenart" header="Kostenart" />
+        <Column header="Haus" body={(beleg: Beleg) => hausAnzeige(beleg.gebaeudeId, beleg.gebaeudeKuerzel, gebaeude)} />
         <Column header="Mieter" field="mieterName" />
         <Column header="" body={(beleg: Beleg) => (
           <span style={{ display: "flex", gap: 8 }}>
             <Button label="Ändern" outlined onClick={() => {
               setBearbeitung(beleg.id);
-              setValutadatum(beleg.valutadatum);
+              setAbrechnungsjahr(beleg.abrechnungsjahr);
               setBetrag(beleg.betrag);
               setBeschreibung(beleg.beschreibung ?? "");
               setKostenart(beleg.kostenart);
               setKennzeichen(beleg.kennzeichen);
               setMieterId(beleg.mieterId);
+              setGebaeudeId(beleg.gebaeudeId);
             }} />
             <Button label="Löschen" outlined severity="danger" onClick={async () => {
               try {
@@ -633,6 +1242,31 @@ function deutschesDatum(iso: string) {
     return iso;
   }
   return `${tag}.${monat}.${jahr}`;
+}
+
+function hausKuerzelAusKostenart(kostenart: string | null) {
+  if (!kostenart) {
+    return null;
+  }
+  if (kostenart.endsWith(" HH")) {
+    return "HH";
+  }
+  if (kostenart.endsWith(" VH")) {
+    return "VH";
+  }
+  return null;
+}
+
+function hausAnzeige(gebaeudeId: number | null, kuerzel: string | null, haeuser: Gebaeude[]) {
+  if (gebaeudeId == null && !kuerzel) {
+    return "—";
+  }
+  const haus = haeuser.find((eintrag) => eintrag.id === gebaeudeId)
+    ?? haeuser.find((eintrag) => eintrag.kuerzel === kuerzel);
+  if (haus) {
+    return `${haus.kuerzel} · ${haus.beschreibung}`;
+  }
+  return kuerzel ?? "—";
 }
 
 function text(error: unknown) {

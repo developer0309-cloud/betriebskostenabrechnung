@@ -11,9 +11,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import java.text.Collator;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 import static de.hv.burgstrasse.betriebskostenabrechnung.api.ApiFehler.status;
 
@@ -22,10 +26,36 @@ import static de.hv.burgstrasse.betriebskostenabrechnung.api.ApiFehler.status;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class MieterResource {
+    static final Collator DEUTSCH = Collator.getInstance(Locale.GERMAN);
+
+    static {
+        DEUTSCH.setStrength(Collator.PRIMARY);
+    }
+
     @GET
     @Transactional
     public List<Ansicht> list() {
-        return Mieter.<Mieter>list("order by id").stream().map(Ansicht::von).toList();
+        return Mieter.<Mieter>listAll().stream()
+                .sorted(Comparator
+                        .comparing(MieterResource::sortierschluessel, DEUTSCH)
+                        .thenComparing(mieter -> mieter.id))
+                .map(Ansicht::von)
+                .toList();
+    }
+
+    /** Nachname, dann Vorname; bei mehreren Personen die namenssortierten Personenschlüssel. */
+    static String sortierschluessel(Mieter mieter) {
+        if (mieter == null || mieter.personen == null || mieter.personen.isEmpty()) {
+            return "";
+        }
+        return mieter.personen.stream()
+                .map(person -> nullToEmpty(person.nachname) + "\0" + nullToEmpty(person.vorname))
+                .sorted(DEUTSCH)
+                .collect(Collectors.joining("\n"));
+    }
+
+    private static String nullToEmpty(String wert) {
+        return wert == null ? "" : wert;
     }
 
     @POST
@@ -56,6 +86,9 @@ public class MieterResource {
         }
         if (Beleg.count("mieter", mieter) > 0) {
             throw status(409, "Der Mieter hat einen Beleg.");
+        }
+        if (Betriebskostenvorauszahlung.count("mieter", mieter) > 0) {
+            throw status(409, "Der Mieter hat eine Betriebskostenvorauszahlung.");
         }
         mieter.delete();
     }

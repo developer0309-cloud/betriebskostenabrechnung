@@ -1,0 +1,182 @@
+/*
+ * Kompakte UI-Dichte für Lara Light Teal.
+ * Behält Farben/Look; verdichtet Schrift, Abstände und Komponenten für ~1366px-Laptops.
+ * Import nach dem Lara-Theme in main.tsx.
+ */
+
+:root {
+  /* ~12.5 % kleiner als Browser-Default 16px — klare Stufe „compact“, noch gut lesbar */
+  font-size: 14px;
+
+  --content-padding: 0.875rem;
+  --inline-spacing: 0.375rem;
+  --border-radius: 4px;
+  --focus-ring: 0 0 0 0.15rem #99f6e4;
+
+  /* App-Shell (von App.tsx über var() genutzt) */
+  --app-page-max-width: 1100px;
+  --app-page-padding: 0.75rem;
+  --app-title-size: 1.35rem;
+  --app-section-gap: 0.5rem;
+  --app-form-gap: 0.5rem;
+  --app-nav-margin: 0.75rem;
+  --app-footer-margin: 1.25rem;
+  --app-login-top: 3.5rem;
+}
+
+html,
+body,
+#root {
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* —— Buttons —— */
+.p-button {
+  padding: 0.5rem 0.875rem;
+  font-size: 0.9375rem;
+  border-radius: var(--border-radius);
+}
+
+.p-button.p-button-icon-only {
+  width: 2.25rem;
+  padding: 0.5rem 0;
+}
+
+.p-button.p-button-icon-only.p-button-rounded {
+  height: 2.25rem;
+}
+
+.p-button .p-button-icon-left {
+  margin-right: 0.375rem;
+}
+
+.p-button .p-button-icon-right {
+  margin-left: 0.375rem;
+}
+
+/* —— Inputs / Dropdown / MultiSelect / Password —— */
+.p-inputtext {
+  padding: 0.5rem 0.625rem;
+  font-size: 0.9375rem;
+  border-radius: var(--border-radius);
+}
+
+.p-dropdown,
+.p-multiselect,
+.p-password {
+  border-radius: var(--border-radius);
+}
+
+.p-dropdown .p-dropdown-label,
+.p-multiselect .p-multiselect-label {
+  padding: 0.5rem 0.625rem;
+  font-size: 0.9375rem;
+}
+
+.p-dropdown .p-dropdown-trigger,
+.p-multiselect .p-multiselect-trigger {
+  width: 2.25rem;
+}
+
+.p-dropdown-panel .p-dropdown-items .p-dropdown-item,
+.p-multiselect-panel .p-multiselect-items .p-multiselect-item {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.p-inputnumber-button {
+  width: 2.25rem;
+}
+
+.p-password-input {
+  padding: 0.5rem 0.625rem;
+  font-size: 0.9375rem;
+}
+
+/* —— DataTable —— */
+.p-datatable .p-datatable-thead > tr > th,
+.p-datatable .p-datatable-tfoot > tr > td,
+.p-datatable .p-datatable-tbody > tr > td {
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9375rem;
+}
+
+.p-datatable .p-datatable-tbody > tr > td .p-row-toggler,
+.p-datatable .p-datatable-tbody > tr > td .p-row-editor-init,
+.p-datatable .p-datatable-tbody > tr > td .p-row-editor-save,
+.p-datatable .p-datatable-tbody > tr > td .p-row-editor-cancel {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* —— Menubar / PanelMenu —— */
+.p-menubar {
+  padding: 0.25rem;
+  border-radius: var(--border-radius);
+}
+
+.p-menubar .p-menubar-root-list > .p-menuitem > .p-menuitem-content .p-menuitem-link,
+.p-menubar .p-menuitem > .p-menuitem-content .p-menuitem-link {
+  padding: 0.45rem 0.75rem;
+  font-size: 0.9375rem;
+}
+
+.p-panelmenu .p-panelmenu-header .p-panelmenu-header-content,
+.p-panelmenu .p-menuitem .p-menuitem-content .p-menuitem-link {
+  padding: 0.55rem 0.85rem;
+  font-size: 0.9375rem;
+}
+
+/* —— Dialog / Sidebar —— */
+.p-dialog .p-dialog-header {
+  padding: 0.85rem 1rem;
+}
+
+.p-dialog .p-dialog-header .p-dialog-title {
+  font-size: 1.1rem;
+}
+
+.p-dialog .p-dialog-header .p-dialog-header-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.p-dialog .p-dialog-content {
+  padding: 0 1rem 1.1rem 1rem;
+}
+
+.p-dialog .p-dialog-footer {
+  padding: 0 1rem 0.85rem 1rem;
+}
+
+.p-sidebar .p-sidebar-header,
+.p-sidebar .p-sidebar-content {
+  padding: 0.85rem;
+}
+
+.p-sidebar .p-sidebar-header .p-sidebar-close,
+.p-sidebar .p-sidebar-header .p-sidebar-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* —— Message —— */
+.p-message {
+  margin: 0.5rem 0;
+  border-radius: var(--border-radius);
+}
+
+.p-message .p-message-wrapper {
+  padding: 0.65rem 0.9rem;
+  font-size: 0.9375rem;
+}
+
+.p-message .p-message-close {
+  width: 1.75rem;
+  height: 1.75rem;
+}

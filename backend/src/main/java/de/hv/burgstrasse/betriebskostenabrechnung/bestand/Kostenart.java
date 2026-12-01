@@ -1,34 +1,22 @@
 package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 
-import java.util.Arrays;
-import java.util.Optional;
+import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
-public enum Kostenart {
-    GRUNDSTEUER("Grundsteuer"),
-    WARTUNG_RAUCHWARNMELDER("Wartung Rauchwarnmelder"),
-    ALLGEMEINSTROM("Allgemeinstrom"),
-    HAUSREINIGUNG("Hausreinigung"),
-    GEBAEUDEVERSICHERUNG("Gebäudeversicherung"),
-    GLASVERSICHERUNG("Glasversicherung"),
-    STRASSENREINIGUNG("Strassenreinigung"),
-    ENTWAESSERUNG("Entwässerung"),
-    MUELLENTSORGUNG("Müllentsorgung"),
-    DIREKTE_KOSTEN("Direkte Kosten");
+@Entity
+@Table(name = "kostenart")
+public class Kostenart extends PanacheEntityBase {
+    /** Eindeutiger Name, z. B. Allgemeinstrom. */
+    @Id
+    @Column(length = 64)
+    public String name;
 
-    private final String bezeichnung;
+    @Column(length = 500, nullable = false)
+    public String beschreibung;
 
-    Kostenart(String bezeichnung) {
-        this.bezeichnung = bezeichnung;
-    }
-
-    public String bezeichnung() {
-        return bezeichnung;
-    }
-
-    public static Optional<Kostenart> von(String bezeichnung) {
-        if (bezeichnung == null) {
-            return Optional.empty();
-        }
-        return Arrays.stream(values()).filter(art -> art.bezeichnung.equals(bezeichnung.trim())).findFirst();
-    }
+    /** Name der Kostenart für direkte Belege, sobald sie im Katalog steht. */
+    public static final String DIREKTE_KOSTEN_NAME = "Direkte Kosten";
 }

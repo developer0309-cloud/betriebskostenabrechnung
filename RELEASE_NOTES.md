@@ -2,6 +2,26 @@
 
 Versionierung nach SemVer.
 
+## 0.5.0
+
+- Kompakte UI-Dichte (`compact.css`): verdichtete Schrift, Abstände und PrimeReact-Komponenten für ~1366px-Laptops; App-Shell nutzt CSS-Variablen.
+- Umlagen-Übersicht: API und Dialog über alle Mietverträge, gruppiert nach Mieteinheit, Von und Mieter.
+- Abbrechen bei Bearbeitung von Mietverträgen und Belegen; Übersicht-Button linksbündig unter dem Vertragsformular.
+
+## 0.4.0
+
+- Katalog Konstanten (Kürzel, Beschreibung, Wert): LFl, MietFlHH, MietFlVH, WohnFlHH, WohnFlVH, RWMHH, RWMVH. Seed aus Bestand (Flyway V15–V19). Read-only-Liste unter Katalog.
+- Navigation gruppiert (Einheiten, Bestand, Kosten, Katalog) mit responsiver Sidebar; Menubar-Kontrast bei aktivem Untermenü.
+
+## 0.3.0
+
+- Domänenmodell Häuser: Parkplätze entfallen. Gebäude (Haus) hat Kürzel und Beschreibung. Belege sind optional einem Haus zuordenbar. Bestehende Daten werden per Flyway (V9) migriert. Belege mit Kostenarten auf HH/VH erhalten per V10 automatisch die Hauszuordnung.
+- Mietvertrags-Identifikation endet mit fortlaufender Nummer statt Erstelldatum (`<Gebäudekürzel>-<Mieteinheit-ID>-<Nummer>`, global). Bestehende Verträge werden per Flyway (V11) umbenannt.
+- Betriebskostenvorauszahlung ist eigenes Aggregat am Mieter (Jahr, Betrag). Nicht mehr am Mietvertrag. Bestehende Jahreswerte werden per Flyway (V12) zum Mieter migriert. Eigene Oberfläche zum Erfassen, Ändern und Löschen.
+- Abrechnungsjahr als Katalog (2025, 2026; 1.1.–31.12.). Vorauszahlung verweist darauf (Flyway V13). Read-only-Liste und Auswahl im Vorauszahlungsformular.
+- Beleg ohne Valutadatum: obligates Abrechnungsjahr (Flyway V14, Jahr aus bisherigem Valutadatum).
+- Navigation: Mieteinheiten als erster Menüpunkt.
+
 ## 0.2.0
 
 - CRUD für Belege im Bereich Kosten: Valutadatum, Betrag, optionale Beschreibung, Kostenart und Kennzeichen direkt oder indirekt. Direkte Belege haben fest die Kostenart Direkte Kosten und einen Mieter. Indirekte Belege haben eine der übrigen Kostenarten. Die Identifikation entsteht bei der Anlage.

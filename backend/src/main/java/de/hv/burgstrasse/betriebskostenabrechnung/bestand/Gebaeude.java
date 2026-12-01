@@ -13,5 +13,6 @@ public class Gebaeude extends PanacheEntityBase {
     public Long id;
     @Column(length = 2, nullable = false)
     public String kuerzel;
-    public String name;
+    @Column(nullable = false)
+    public String beschreibung;
 }
