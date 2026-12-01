@@ -90,7 +90,9 @@ public class MietvertragResource {
     @Path("/{id}")
     @Transactional
     public void loeschen(@PathParam("id") String id) {
-        finden(id).delete();
+        Mietvertrag vertrag = finden(id);
+        MietvertragKostenartZuordnung.delete("mietvertrag", vertrag);
+        vertrag.delete();
     }
 
     private static void pruefeUeberlappung(Mieteinheit einheit, Zeitraum zeitraum, String eigeneId) {

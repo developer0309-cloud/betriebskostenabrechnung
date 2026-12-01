@@ -1,12 +1,17 @@
 package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 
+import java.util.Arrays;
+import java.util.Optional;
+
 /**
  * Bekannte Kostenschlüssel laut Domänenmodell. Schlüsselwert und Beschreibung sind fest.
  */
 public enum Kostenschluessel {
     WOHNFLAECHE("Wohnfläche", "Umlage nach Wohnfläche in Quadratmeter"),
     DIREKT("direkt", "Direkte Kostenzuordnung"),
-    RWM("RWM", "Anzahl Rauchwarnmelder");
+    PERSONEN("Personen", "Anzahl Personen"),
+    RWMHH("RWMHH", "Anzahl Rauchwarnmelder Hinterhaus"),
+    RWMVH("RWMVH", "Anzahl Rauchwarnmelder Vorderhaus");
 
     private final String schluesselwert;
     private final String beschreibung;
@@ -22,5 +27,13 @@ public enum Kostenschluessel {
 
     public String beschreibung() {
         return beschreibung;
+    }
+
+    public static Optional<Kostenschluessel> von(String schluesselwert) {
+        if (schluesselwert == null) {
+            return Optional.empty();
+        }
+        String gesucht = schluesselwert.trim();
+        return Arrays.stream(values()).filter(wert -> wert.schluesselwert.equals(gesucht)).findFirst();
     }
 }

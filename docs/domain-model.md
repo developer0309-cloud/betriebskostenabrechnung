@@ -23,7 +23,7 @@ Ein Kontext. Bestand und die jährliche Verteilung der Betriebskosten gehören z
 | Verteilung | Verteilung der Betriebskosten genau einer Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Darin liegen Kostenarten und Belege. Eine festgestellte Verteilung bleibt unverändert |
 | Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH |
 | Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Abrechnungsjahr, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart und das Kennzeichen direkt oder indirekt. Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter |
-| Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, direkt mit „Direkte Kostenzuordnung“ und RWM mit „Anzahl Rauchwarnmelder“ |
+| Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, direkt mit „Direkte Kostenzuordnung“, Personen mit „Anzahl Personen“, RWMHH mit „Anzahl Rauchwarnmelder Hinterhaus“ und RWMVH mit „Anzahl Rauchwarnmelder Vorderhaus“ |
 | Konstante | Katalogwert mit Kürzel, Beschreibung und Wert. Bekannt: LFl (Liegenschaftsfläche, 554,30), MietFlHH (Mietfläche Hinterhaus, 174,85), MietFlVH (Mietfläche Vorderhaus, 379,45), RWMHH (Rauchwarnmelder Hinterhaus, 8), RWMVH (Rauchwarnmelder Vorderhaus, 13), WohnFlHH (Wohnfläche Hinterhaus = HH ohne Lager, 128,73), WohnFlVH (Wohnfläche Vorderhaus, 379,45) |
 
 Der Kontext erfasst die umlagefähigen Betriebskosten und ihre Verteilung. Der Volltext des Mietvertrags und der Zahlungsverkehr bleiben außerhalb. Hier zählen Identifikation, Vertragszeit, Betriebskostenvorauszahlungen der Mieter, die Zuordnung von Kostenart zu Kostenschlüssel, Kostenanteile und der Saldo.
@@ -137,7 +137,7 @@ Wurzel für die Beziehung von Mieteinheit und Mieter.
 - **Identifikation.** Kennung des Mietvertrags, eindeutig unter allen Mietverträgen. Sie hat die Form `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>`. Gebäudekürzel ist VH oder HH. Mieteinheit-ID ist die ID der gewählten Mieteinheit. Die fortlaufende Nummer ist eine positive ganze Zahl und läuft über alle Mietverträge.
 - **Tag.** Ein Kalendertag. Vertragsbeginn und Vertragsende sind Tage.
 - **Vertragszeit.** Die Tage vom Vertragsbeginn bis zum Vertragsende, beide Tage eingeschlossen.
-- **Zuordnung.** Verbindet in diesem Mietvertrag genau eine Kostenart mit genau einem Kostenschlüssel. Die konkreten Paare sind Platzhalter.
+- **Zuordnung.** Verbindet in diesem Mietvertrag genau eine Kostenart mit genau einem Kostenschlüssel. Am Mietvertrag anlegbar und löschbar. Die konkreten Paare sind Platzhalter.
 
 **Invarianten**
 
@@ -146,7 +146,7 @@ Wurzel für die Beziehung von Mieteinheit und Mieter.
 - Alle natürlichen Personen dieses Mieters sind für die gesamte Vertragszeit zugeordnet.
 - Die Anzahl Personen einer Mieteinheit zum Betrachtungszeitpunkt ist die Anzahl der natürlichen Personen des Mieters am dann gültigen Mietvertrag. Ohne gültigen Mietvertrag ist die Anzahl null.
 - Eine Mieteinheit kann mehrere Mietverträge haben. Deren Vertragszeiten sind getrennt und haben keinen gemeinsamen Tag.
-- Der Mietvertrag enthält die Zuordnung von Kostenart zu Kostenschlüssel. Jede Kostenart kommt darin höchstens einmal vor.
+- Der Mietvertrag enthält die Zuordnung von Kostenart zu Kostenschlüssel. Jede Kostenart kommt darin höchstens einmal vor. Eine Zuordnung wird am Mietvertrag angelegt oder gelöscht.
 
 ### Betriebskostenvorauszahlung
 
@@ -180,8 +180,8 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 
 - **Beteiligungszeitraum.** Schnittmenge aus der Vertragszeit des Mietvertrags und der Verteilung.
 - **Kostenschlüssel.** Besteht aus einem Schlüsselwert und einer Beschreibung.
-- **Schlüsselwert.** Kennung eines Kostenschlüssels, eindeutig unter allen Kostenschlüsseln. Bekannt sind Wohnfläche, direkt und RWM.
-- **Beschreibung.** Text zum Schlüsselwert. Zur Wohnfläche lautet sie „Umlage nach Wohnfläche in Quadratmeter“, zu direkt „Direkte Kostenzuordnung“ und zu RWM „Anzahl Rauchwarnmelder“.
+- **Schlüsselwert.** Kennung eines Kostenschlüssels, eindeutig unter allen Kostenschlüsseln. Bekannt sind Wohnfläche, direkt, Personen, RWMHH und RWMVH.
+- **Beschreibung.** Text zum Schlüsselwert. Zur Wohnfläche lautet sie „Umlage nach Wohnfläche in Quadratmeter“, zu direkt „Direkte Kostenzuordnung“, zu Personen „Anzahl Personen“, zu RWMHH „Anzahl Rauchwarnmelder Hinterhaus“ und zu RWMVH „Anzahl Rauchwarnmelder Vorderhaus“.
 - **Kostenanteil.** Geldbetrag des Mietvertrags an einer Kostenart.
 - **Saldo.** Kostenanteil minus angerechnete Betriebskostenvorauszahlungen des Mieters. Positiv ist eine Nachzahlung des Mieters, negativ ein Guthaben des Mieters. Gilt für den einen Mieter des Mietvertrags, gemeinsam für seine natürlichen Personen.
 - **Eigentümeranteil.** Anteil aus Leerstand und aus nicht umlagefähigen Belegteilen. Er bleibt beim Eigentümer.
@@ -192,7 +192,9 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 - Jeder Kostenschlüssel hat genau einen Schlüsselwert und genau eine Beschreibung. Die Schlüsselwerte sind disjunkt.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert Wohnfläche und der Beschreibung „Umlage nach Wohnfläche in Quadratmeter“.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert direkt und der Beschreibung „Direkte Kostenzuordnung“.
-- Es gibt den Kostenschlüssel mit dem Schlüsselwert RWM und der Beschreibung „Anzahl Rauchwarnmelder“.
+- Es gibt den Kostenschlüssel mit dem Schlüsselwert Personen und der Beschreibung „Anzahl Personen“.
+- Es gibt den Kostenschlüssel mit dem Schlüsselwert RWMHH und der Beschreibung „Anzahl Rauchwarnmelder Hinterhaus“.
+- Es gibt den Kostenschlüssel mit dem Schlüsselwert RWMVH und der Beschreibung „Anzahl Rauchwarnmelder Vorderhaus“.
 - Zu jeder Kostenart gehört mindestens ein Beleg.
 - Ein Beleg gehört zu genau einer Kostenart. Er hat genau eine technische Identifikation, genau ein Abrechnungsjahr und genau einen Betrag in EUR. Die Identifikation entsteht bei der Anlage und ändert sich nicht. Wirksam ist der Teil seines Leistungszeitraums, der in der Verteilung liegt.
 - Ein Beleg ist entweder direkt oder indirekt. Ein direkter Beleg hat die Kostenart für direkte Kosten und verweist auf genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter.
@@ -215,7 +217,7 @@ Bekannte Kostenarten:
 
 Die Kostenart für direkte Belege und weitere Kostenarten werden bei Bedarf ergänzt.
 
-Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, ist noch offen.
+Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Konkrete Paare sind noch nicht festgelegt.
 
 ## Kosten
 
@@ -228,7 +230,8 @@ Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter.
 Noch nicht genannt und deshalb ohne konkreten Inhalt:
 
 - Vorname und Nachname der natürlichen Personen
-- Vertragsbeginn, Vertragsende und die Zuordnung von Kostenart zu Kostenschlüssel der Mietverträge
+- Vertragsbeginn und Vertragsende der Mietverträge
+- Konkrete Paare Kostenart → Kostenschlüssel je Mietvertrag
 - Konkrete Beginn- und Enddaten der Verteilungen
 - Aussteller und Leistungszeitraum der Belege
 - Konkrete Jahre und Beträge der Betriebskostenvorauszahlungen
@@ -236,7 +239,6 @@ Noch nicht genannt und deshalb ohne konkreten Inhalt:
 ## Offen
 
 - Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet
-- Ob es einen Kostenschlüssel für die Anzahl Personen gibt
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
 - Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung

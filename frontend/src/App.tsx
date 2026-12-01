@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
+import { Dialog } from "primereact/dialog";
 import { Dropdown } from "primereact/dropdown";
 import { InputNumber } from "primereact/inputnumber";
 import { InputText } from "primereact/inputtext";
@@ -62,6 +63,14 @@ type Vorauszahlung = {
   mieterName: string | null;
   abrechnungsjahr: number;
   betrag: number;
+};
+type KostenartZuordnung = {
+  id: number;
+  mietvertragId: string;
+  kostenart: string;
+  kostenartBeschreibung: string;
+  kostenschluessel: string;
+  kostenschluesselBeschreibung: string;
 };
 type Abrechnungsjahr = { jahr: number; von: string; bis: string };
 type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
@@ -451,6 +460,13 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
   const [beginn, setBeginn] = useState("");
   const [ende, setEnde] = useState("");
   const [bearbeitung, setBearbeitung] = useState<string | null>(null);
+  const [umlageVertragId, setUmlageVertragId] = useState<string | null>(null);
+  const [zuordnungen, setZuordnungen] = useState<KostenartZuordnung[]>([]);
+  const [kostenarten, setKostenarten] = useState<Kostenart[]>([]);
+  const [schluessel, setSchluessel] = useState<Kostenschluessel[]>([]);
+  const [umlageKostenart, setUmlageKostenart] = useState<string | null>(null);
+  const [umlageSchluessel, setUmlageSchluessel] = useState<string | null>(null);
+  const [umlageFehler, setUmlageFehler] = useState<string | null>(null);
 
   async function laden() {
     try {
@@ -468,7 +484,34 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
     }
   }
 
+  async function umlageLaden(vertragId: string) {
+    try {
+      const [zeilen, arten, schluesselListe] = await Promise.all([
+        api<KostenartZuordnung[]>(`/api/mietvertraege/${encodeURIComponent(vertragId)}/kostenart-zuordnungen`),
+        api<Kostenart[]>("/api/kostenarten"),
+        api<Kostenschluessel[]>("/api/kostenschluessel")
+      ]);
+      setZuordnungen(zeilen);
+      setKostenarten(arten);
+      setSchluessel(schluesselListe);
+      setUmlageFehler(null);
+    } catch (error) {
+      setUmlageFehler(text(error));
+    }
+  }
+
   useEffect(() => { void laden(); }, []);
+
+  useEffect(() => {
+    if (umlageVertragId == null) {
+      setZuordnungen([]);
+      setUmlageKostenart(null);
+      setUmlageSchluessel(null);
+      setUmlageFehler(null);
+      return;
+    }
+    void umlageLaden(umlageVertragId);
+  }, [umlageVertragId]);
 
   function leeren() {
     setBearbeitung(null);
@@ -477,6 +520,18 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
     setBeginn("");
     setEnde("");
   }
+
+  function umlageSchliessen() {
+    setUmlageVertragId(null);
+    setUmlageKostenart(null);
+    setUmlageSchluessel(null);
+    setUmlageFehler(null);
+  }
+
+  const umlageVertrag = liste.find((vertrag) => vertrag.id === umlageVertragId) ?? null;
+  const freieKostenarten = kostenarten.filter(
+    (art) => !zuordnungen.some((zeile) => zeile.kostenart === art.name)
+  );
 
   return (
     <section>
@@ -539,7 +594,7 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
         <Column header="Von" body={(vertrag: Vertrag) => deutschesDatum(vertrag.vertragsbeginn)} />
         <Column header="Bis" body={(vertrag: Vertrag) => deutschesDatum(vertrag.vertragsende)} />
         <Column header="" body={(vertrag: Vertrag) => (
-          <span style={{ display: "flex", gap: 8 }}>
+          <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <Button label="Ändern" outlined onClick={() => {
             setBearbeitung(vertrag.id);
             setEinheitId(vertrag.mieteinheitId);
@@ -547,11 +602,25 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
             setBeginn(vertrag.vertragsbeginn);
             setEnde(vertrag.vertragsende);
           }} />
+          <Button
+            label="Umlage"
+            outlined
+            onClick={() => {
+              onFehler(null);
+              setUmlageFehler(null);
+              setUmlageKostenart(null);
+              setUmlageSchluessel(null);
+              setUmlageVertragId(vertrag.id);
+            }}
+          />
           <Button label="Löschen" outlined severity="danger" onClick={async () => {
             try {
               await api(`/api/mietvertraege/${encodeURIComponent(vertrag.id)}`, { method: "DELETE" });
               if (bearbeitung === vertrag.id) {
                 leeren();
+              }
+              if (umlageVertragId === vertrag.id) {
+                umlageSchliessen();
               }
               await laden();
             } catch (error) {
@@ -561,6 +630,105 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           </span>
         )} />
       </DataTable>
+      <Dialog
+        header={umlageVertrag ? `Umlage für ${umlageVertrag.id}` : "Umlage"}
+        visible={umlageVertrag != null}
+        onHide={umlageSchliessen}
+        style={{ width: "min(1100px, 96vw)" }}
+        breakpoints={{ "960px": "96vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        {umlageVertrag && (
+          <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+            <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+              Welche Kostenart nach welchem Kostenschlüssel umgelegt wird. Jede Kostenart nur einmal.
+            </p>
+            {umlageFehler && <Message severity="error" text={umlageFehler} style={{ marginBottom: 12, width: "100%" }} />}
+            <form onSubmit={async (event) => {
+              event.preventDefault();
+              setUmlageFehler(null);
+              try {
+                await api(`/api/mietvertraege/${encodeURIComponent(umlageVertrag.id)}/kostenart-zuordnungen`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    kostenart: umlageKostenart,
+                    kostenschluessel: umlageSchluessel
+                  })
+                });
+                setUmlageKostenart(null);
+                setUmlageSchluessel(null);
+                await umlageLaden(umlageVertrag.id);
+              } catch (error) {
+                setUmlageFehler(text(error));
+              }
+            }} style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8, marginBottom: 12, width: "100%", maxWidth: "100%" }}>
+              <Dropdown
+                value={umlageKostenart}
+                options={freieKostenarten}
+                optionValue="name"
+                optionLabel="name"
+                itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
+                valueTemplate={(art: Kostenart | null) => art ? art.name : (freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart")}
+                onChange={(e) => setUmlageKostenart(e.value)}
+                placeholder={freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart"}
+                aria-label="Kostenart für Umlage"
+                disabled={freieKostenarten.length === 0}
+                appendTo="self"
+                style={{ width: "100%" }}
+              />
+              <Dropdown
+                value={umlageSchluessel}
+                options={schluessel}
+                optionValue="schluesselwert"
+                optionLabel="schluesselwert"
+                itemTemplate={(eintrag: Kostenschluessel) => `${eintrag.schluesselwert} · ${eintrag.beschreibung}`}
+                valueTemplate={(eintrag: Kostenschluessel | null) => eintrag ? eintrag.schluesselwert : "Kostenschlüssel"}
+                onChange={(e) => setUmlageSchluessel(e.value)}
+                placeholder="Kostenschlüssel"
+                aria-label="Kostenschlüssel für Umlage"
+                appendTo="self"
+                style={{ width: "100%" }}
+              />
+              <Button
+                type="submit"
+                label="Zuordnung anlegen"
+                style={{ gridColumn: "1 / -1", justifySelf: "center" }}
+                disabled={freieKostenarten.length === 0}
+              />
+            </form>
+            <DataTable
+              value={zuordnungen}
+              emptyMessage="Keine Umlage-Zuordnungen"
+              style={{ width: "100%", maxWidth: "100%" }}
+              tableStyle={{ width: "100%", tableLayout: "fixed" }}
+            >
+              <Column field="kostenart" header="Kostenart" style={{ width: "26%", overflowWrap: "anywhere" }} />
+              <Column field="kostenschluessel" header="Kostenschlüssel" style={{ width: "20%", overflowWrap: "anywhere" }} />
+              <Column
+                header="Beschreibung"
+                body={(zeile: KostenartZuordnung) => zeile.kostenschluesselBeschreibung}
+                style={{ width: "38%", overflowWrap: "anywhere", whiteSpace: "normal" }}
+              />
+              <Column header="" style={{ width: "16%" }} body={(zeile: KostenartZuordnung) => (
+                <Button label="Löschen" outlined severity="danger" onClick={async () => {
+                  setUmlageFehler(null);
+                  try {
+                    await api(
+                      `/api/mietvertraege/${encodeURIComponent(umlageVertrag.id)}/kostenart-zuordnungen/${zeile.id}`,
+                      { method: "DELETE" }
+                    );
+                    await umlageLaden(umlageVertrag.id);
+                  } catch (error) {
+                    setUmlageFehler(text(error));
+                  }
+                }} />
+              )} />
+            </DataTable>
+          </div>
+        )}
+      </Dialog>
     </section>
   );
 }
