@@ -5,6 +5,7 @@ import { App } from "./App";
 import "primereact/resources/themes/lara-light-teal/theme.css";
 import "primereact/resources/primereact.min.css";
 import "primeicons/primeicons.css";
+import "./compact.css";
 
 const bisher = localeOptions("en") as { aria?: Record<string, string> };
 updateLocaleOptions({

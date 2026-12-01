@@ -2,6 +2,12 @@
 
 Versionierung nach SemVer.
 
+## 0.5.0
+
+- Kompakte UI-Dichte (`compact.css`): verdichtete Schrift, Abstände und PrimeReact-Komponenten für ~1366px-Laptops; App-Shell nutzt CSS-Variablen.
+- Umlagen-Übersicht: API und Dialog über alle Mietverträge, gruppiert nach Mieteinheit, Von und Mieter.
+- Abbrechen bei Bearbeitung von Mietverträgen und Belegen; Übersicht-Button linksbündig unter dem Vertragsformular.
+
 ## 0.4.0
 
 - Katalog Konstanten (Kürzel, Beschreibung, Wert): LFl, MietFlHH, MietFlVH, WohnFlHH, WohnFlVH, RWMHH, RWMVH. Seed aus Bestand (Flyway V15–V19). Read-only-Liste unter Katalog.

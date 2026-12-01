@@ -72,6 +72,13 @@ type KostenartZuordnung = {
   kostenschluessel: string;
   kostenschluesselBeschreibung: string;
 };
+type KostenartZuordnungUebersicht = KostenartZuordnung & {
+  kuerzel: string;
+  bezeichnung: string;
+  vertragsbeginn: string;
+  mieterName: string | null;
+  gruppe?: string;
+};
 type Abrechnungsjahr = { jahr: number; von: string; bis: string };
 type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
 type Kostenschluessel = { schluesselwert: string; beschreibung: string };
@@ -105,13 +112,13 @@ export function App() {
   }
 
   return (
-    <main style={{ maxWidth: 1100, margin: "0 auto", padding: 16 }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 8 }}>
-        <h1 style={{ fontSize: 24, margin: 0 }}>Betriebskostenabrechnung</h1>
+    <main style={{ maxWidth: "var(--app-page-max-width)", margin: "0 auto", padding: "var(--app-page-padding)" }}>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--app-section-gap)", marginBottom: "var(--app-section-gap)" }}>
+        <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Betriebskostenabrechnung</h1>
         <Button label="Abmelden" outlined onClick={() => { tokenSetzen(null); setAngemeldet(false); }} />
       </header>
       <Navigation seite={seite} onSeite={setSeite} />
-      {fehler && <Message severity="error" text={fehler} style={{ marginBottom: 12, width: "100%" }} />}
+      {fehler && <Message severity="error" text={fehler} style={{ marginBottom: "var(--app-section-gap)", width: "100%" }} />}
       {seite === "personen" && <Personen onFehler={setFehler} />}
       {seite === "mieter" && <MieterSeite onFehler={setFehler} />}
       {seite === "vertraege" && <Vertraege onFehler={setFehler} />}
@@ -199,7 +206,7 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
   ].find((eintrag) => eintrag.seite === seite)?.voll ?? "";
 
   return (
-    <nav style={{ marginBottom: 16 }}>
+    <nav style={{ marginBottom: "var(--app-nav-margin)" }}>
       <style>{`
         .nav-aktiv > .p-menuitem-content,
         .nav-aktiv > .p-menuitem-link,
@@ -221,14 +228,14 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
       `}</style>
       {schmal ? (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--app-section-gap)" }}>
             <Button
               icon="pi pi-bars"
               aria-label="Menü öffnen"
               outlined
               onClick={() => setMenueOffen(true)}
             />
-            <span style={{ fontSize: 14, color: "var(--text-color-secondary)" }}>{aktuelleBezeichnung}</span>
+            <span style={{ fontSize: "0.9375rem", color: "var(--text-color-secondary)" }}>{aktuelleBezeichnung}</span>
           </div>
           <Sidebar visible={menueOffen} onHide={schliessen} position="left" style={{ width: "16rem" }} header="Menü">
             <PanelMenu model={menueModell} style={{ width: "100%" }} />
@@ -242,7 +249,7 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
 }
 
 function Fassung() {
-  return <footer style={{ marginTop: 24, textAlign: "center" }}>Version {paket.version}</footer>;
+  return <footer style={{ marginTop: "var(--app-footer-margin)", textAlign: "center", fontSize: "0.875rem" }}>Version {paket.version}</footer>;
 }
 
 function Login({ onErfolg }: { onErfolg: () => void }) {
@@ -267,8 +274,8 @@ function Login({ onErfolg }: { onErfolg: () => void }) {
   }
 
   return (
-    <form onSubmit={senden} style={{ maxWidth: 360, margin: "80px auto", display: "grid", gap: 12 }}>
-      <h1 style={{ fontSize: 24 }}>Anmeldung</h1>
+    <form onSubmit={senden} style={{ maxWidth: 360, margin: "var(--app-login-top) auto", display: "grid", gap: "var(--app-form-gap)", padding: "var(--app-page-padding)" }}>
+      <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Anmeldung</h1>
       {fehler && <Message severity="error" text={fehler} />}
       <label>
         Benutzername
@@ -467,6 +474,9 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
   const [umlageKostenart, setUmlageKostenart] = useState<string | null>(null);
   const [umlageSchluessel, setUmlageSchluessel] = useState<string | null>(null);
   const [umlageFehler, setUmlageFehler] = useState<string | null>(null);
+  const [uebersichtOffen, setUebersichtOffen] = useState(false);
+  const [uebersichtZeilen, setUebersichtZeilen] = useState<KostenartZuordnungUebersicht[]>([]);
+  const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
 
   async function laden() {
     try {
@@ -500,6 +510,19 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
     }
   }
 
+  async function uebersichtLaden() {
+    try {
+      const zeilen = await api<KostenartZuordnungUebersicht[]>("/api/mietvertraege/kostenart-zuordnungen");
+      setUebersichtZeilen(zeilen.map((zeile) => ({
+        ...zeile,
+        gruppe: `${zeile.kuerzel} · ${zeile.bezeichnung}|${zeile.vertragsbeginn}|${zeile.mieterName ?? ""}`
+      })));
+      setUebersichtFehler(null);
+    } catch (error) {
+      setUebersichtFehler(text(error));
+    }
+  }
+
   useEffect(() => { void laden(); }, []);
 
   useEffect(() => {
@@ -512,6 +535,15 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
     }
     void umlageLaden(umlageVertragId);
   }, [umlageVertragId]);
+
+  useEffect(() => {
+    if (!uebersichtOffen) {
+      setUebersichtZeilen([]);
+      setUebersichtFehler(null);
+      return;
+    }
+    void uebersichtLaden();
+  }, [uebersichtOffen]);
 
   function leeren() {
     setBearbeitung(null);
@@ -526,6 +558,11 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
     setUmlageKostenart(null);
     setUmlageSchluessel(null);
     setUmlageFehler(null);
+  }
+
+  function uebersichtSchliessen() {
+    setUebersichtOffen(false);
+    setUebersichtFehler(null);
   }
 
   const umlageVertrag = liste.find((vertrag) => vertrag.id === umlageVertragId) ?? null;
@@ -585,8 +622,24 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           Bis
           <InputText type="date" value={ende} onChange={(e) => setEnde(e.target.value)} aria-label="Bis" />
         </label>
-        <Button type="submit" label={bearbeitung ? "Speichern" : "Vertrag anlegen"} style={{ gridColumn: "1 / -1", justifySelf: "center" }} />
+        <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "center" }}>
+          <Button type="submit" label={bearbeitung ? "Speichern" : "Vertrag anlegen"} />
+          {bearbeitung != null && (
+            <Button type="button" label="Abbrechen" outlined onClick={() => { onFehler(null); leeren(); }} />
+          )}
+        </div>
       </form>
+      <div style={{ ...volleBreite, display: "flex", justifyContent: "flex-start", marginBottom: "var(--app-section-gap, 8px)" }}>
+        <Button
+          label="Übersicht"
+          outlined
+          onClick={() => {
+            onFehler(null);
+            setUebersichtFehler(null);
+            setUebersichtOffen(true);
+          }}
+        />
+      </div>
       <DataTable value={liste} emptyMessage="Keine Mietverträge" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Identifikation" />
         <Column header="Mieteinheit" body={(vertrag: Vertrag) => `${vertrag.kuerzel} · ${vertrag.bezeichnung}`} />
@@ -630,6 +683,43 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
           </span>
         )} />
       </DataTable>
+      <Dialog
+        header="Umlagen-Übersicht"
+        visible={uebersichtOffen}
+        onHide={uebersichtSchliessen}
+        style={{ width: "min(1100px, 96vw)" }}
+        breakpoints={{ "960px": "96vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+          <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+            Kostenart und Kostenschlüssel aller Verträge, gruppiert nach Mieteinheit, Von und Mieter.
+          </p>
+          {uebersichtFehler && <Message severity="error" text={uebersichtFehler} style={{ marginBottom: 12, width: "100%" }} />}
+          <DataTable
+            value={uebersichtZeilen}
+            emptyMessage="Keine Umlage-Zuordnungen"
+            rowGroupMode="subheader"
+            groupRowsBy="gruppe"
+            style={{ width: "100%", maxWidth: "100%" }}
+            tableStyle={{ width: "100%", tableLayout: "fixed" }}
+            rowGroupHeaderTemplate={(zeile: KostenartZuordnungUebersicht) => (
+              <span style={{ fontWeight: 600 }}>
+                {`${zeile.kuerzel} · ${zeile.bezeichnung}`}
+                {" · Von "}
+                {deutschesDatum(zeile.vertragsbeginn)}
+                {" · "}
+                {zeile.mieterName || "—"}
+              </span>
+            )}
+          >
+            <Column field="kostenart" header="Kostenart" style={{ width: "45%", overflowWrap: "anywhere" }} />
+            <Column field="kostenschluessel" header="Kostenschlüssel" style={{ width: "55%", overflowWrap: "anywhere" }} />
+          </DataTable>
+        </div>
+      </Dialog>
       <Dialog
         header={umlageVertrag ? `Umlage für ${umlageVertrag.id}` : "Umlage"}
         visible={umlageVertrag != null}
@@ -1094,7 +1184,12 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
             aria-label="Mieter"
           />
         )}
-        <Button type="submit" label={bearbeitung != null ? "Speichern" : "Beleg anlegen"} style={{ gridColumn: "1 / -1", justifySelf: "center" }} />
+        <div style={{ gridColumn: "1 / -1", display: "flex", gap: 8, justifyContent: "center" }}>
+          <Button type="submit" label={bearbeitung != null ? "Speichern" : "Beleg anlegen"} />
+          {bearbeitung != null && (
+            <Button type="button" label="Abbrechen" outlined onClick={() => { onFehler(null); leeren(); }} />
+          )}
+        </div>
       </form>
       <DataTable value={liste} emptyMessage="Keine Belege" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Beleg" />

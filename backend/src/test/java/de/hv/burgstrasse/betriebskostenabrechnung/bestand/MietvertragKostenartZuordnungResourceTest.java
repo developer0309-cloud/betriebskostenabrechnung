@@ -115,8 +115,52 @@ class MietvertragKostenartZuordnungResourceTest {
 
             given()
                     .header("Authorization", "Bearer " + token)
+                    .contentType(ContentType.JSON)
+                    .body("""
+                            {"kostenart":"BetriebsstromHzHH","kostenschluessel":"Wohnfläche"}
+                            """)
+                    .when()
+                    .post("/api/mietvertraege/" + encode(vertragId) + "/kostenart-zuordnungen")
+                    .then()
+                    .statusCode(200);
+
+            given()
+                    .header("Authorization", "Bearer " + token)
+                    .when()
+                    .get("/api/mietvertraege/kostenart-zuordnungen")
+                    .then()
+                    .statusCode(200)
+                    .body("findAll { it.mietvertragId == '" + vertragId + "' }", hasSize(2))
+                    .body("findAll { it.mietvertragId == '" + vertragId + "' }.kostenart", equalTo(
+                            java.util.List.of("Allgemeinstrom", "BetriebsstromHzHH")))
+                    .body("find { it.id == " + zuordnungId + " }.kuerzel", notNullValue())
+                    .body("find { it.id == " + zuordnungId + " }.bezeichnung", notNullValue())
+                    .body("find { it.id == " + zuordnungId + " }.vertragsbeginn", equalTo("2026-01-01"))
+                    .body("find { it.id == " + zuordnungId + " }.mieterName", equalTo("Ada Beispiel"))
+                    .body("find { it.id == " + zuordnungId + " }.kostenschluessel", equalTo("Wohnfläche"));
+
+            given()
+                    .header("Authorization", "Bearer " + token)
                     .when()
                     .delete("/api/mietvertraege/" + encode(vertragId) + "/kostenart-zuordnungen/" + zuordnungId)
+                    .then()
+                    .statusCode(204);
+
+            Integer restId = given()
+                    .header("Authorization", "Bearer " + token)
+                    .when()
+                    .get("/api/mietvertraege/" + encode(vertragId) + "/kostenart-zuordnungen")
+                    .then()
+                    .statusCode(200)
+                    .body("", hasSize(1))
+                    .body("[0].kostenart", equalTo("BetriebsstromHzHH"))
+                    .extract()
+                    .path("[0].id");
+
+            given()
+                    .header("Authorization", "Bearer " + token)
+                    .when()
+                    .delete("/api/mietvertraege/" + encode(vertragId) + "/kostenart-zuordnungen/" + restId)
                     .then()
                     .statusCode(204);
 
