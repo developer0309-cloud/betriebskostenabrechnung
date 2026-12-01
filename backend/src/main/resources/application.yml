@@ -15,9 +15,22 @@ quarkus:
           paths: /betriebskostenabrechnung/q/*
           policy: permit
         static:
-          paths: /betriebskostenabrechnung,/betriebskostenabrechnung/,/betriebskostenabrechnung/index.html,/betriebskostenabrechnung/assets/*
+          paths: /betriebskostenabrechnung,/betriebskostenabrechnung/*
           policy: permit
           methods: GET
+  quinoa:
+    ui-dir: ../frontend
+    build-dir: dist
+    # Quinoa prüft ignored prefixes gegen den vollen normalizedPath inkl. http.root-path.
+    # Nur "/api" matcht daher nicht "/betriebskostenabrechnung/api/..." → Dev-Proxy würde
+    # API-GETs an Vite schicken; Vite proxied zurück nach Quarkus → Endlosschleife/Timeout.
+    ignored-path-prefixes: /betriebskostenabrechnung/api,/betriebskostenabrechnung/q
+    dev-server:
+      host: 127.0.0.1
+      port: 5173
+      check-path: /betriebskostenabrechnung/
+      # Alle Vite-Antworten (auch JS/@vite) durchreichen, nicht nur HTML unter /.
+      direct-forwarding: true
   application:
     name: betriebskostenabrechnung
     version: "0.5.0"

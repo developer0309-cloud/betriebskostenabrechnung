@@ -1,6 +1,7 @@
 backend/target/
 backend/data/
 backend/logs/
+backend/.quinoa/
 backend/src/main/resources/META-INF/resources/
 frontend/node_modules/
 frontend/dist/

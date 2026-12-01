@@ -16,12 +16,13 @@ import { Sidebar } from "primereact/sidebar";
 import { ApiFehler, api, tokenLesen, tokenSetzen } from "./api";
 import paket from "../package.json";
 
-type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten";
+type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten" | "pruefen";
 
 type NavEintrag = { seite: Seite; kurz: string; voll: string };
+type Seitenwahl = { seite: Seite; jahr?: number };
 
-const NAV_EINHEITEN: NavEintrag = { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" };
 const NAV_BESTAND: NavEintrag[] = [
+  { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" },
   { seite: "personen", kurz: "Personen", voll: "Natürliche Personen" },
   { seite: "mieter", kurz: "Mieter", voll: "Mieter" },
   { seite: "vertraege", kurz: "Verträge", voll: "Mietverträge" }
@@ -100,7 +101,13 @@ type Beleg = {
 export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
   const [seite, setSeite] = useState<Seite>("einheiten");
+  const [pruefJahr, setPruefJahr] = useState<number | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+
+  const seiteWaehlen = ({ seite: naechste, jahr }: Seitenwahl) => {
+    setSeite(naechste);
+    setPruefJahr(naechste === "pruefen" ? jahr ?? null : null);
+  };
 
   if (!angemeldet) {
     return (
@@ -117,7 +124,7 @@ export function App() {
         <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Betriebskostenabrechnung</h1>
         <Button label="Abmelden" outlined onClick={() => { tokenSetzen(null); setAngemeldet(false); }} />
       </header>
-      <Navigation seite={seite} onSeite={setSeite} />
+      <Navigation seite={seite} pruefJahr={pruefJahr} onSeite={seiteWaehlen} />
       {fehler && <Message severity="error" text={fehler} style={{ marginBottom: "var(--app-section-gap)", width: "100%" }} />}
       {seite === "personen" && <Personen onFehler={setFehler} />}
       {seite === "mieter" && <MieterSeite onFehler={setFehler} />}
@@ -129,6 +136,7 @@ export function App() {
       {seite === "kostenarten" && <KostenartenSeite onFehler={setFehler} />}
       {seite === "konstanten" && <KonstantenSeite onFehler={setFehler} />}
       {seite === "belege" && <Belege onFehler={setFehler} />}
+      {seite === "pruefen" && <PruefenSeite jahr={pruefJahr} />}
       <Fassung />
     </main>
   );
@@ -146,7 +154,7 @@ function useSchmalViewport() {
   return schmal;
 }
 
-function navBefehl(eintrag: NavEintrag, onSeite: (seite: Seite) => void, aktiv: Seite, extra?: () => void): MenuItem {
+function navBefehl(eintrag: NavEintrag, onSeite: (wahl: Seitenwahl) => void, aktiv: Seite, extra?: () => void): MenuItem {
   const aktivKlasse = aktiv === eintrag.seite ? " nav-aktiv" : "";
   return {
     label: eintrag.kurz,
@@ -165,7 +173,7 @@ function navBefehl(eintrag: NavEintrag, onSeite: (seite: Seite) => void, aktiv: 
       </a>
     ),
     command: () => {
-      onSeite(eintrag.seite);
+      onSeite({ seite: eintrag.seite });
       extra?.();
     }
   };
@@ -177,13 +185,44 @@ function navGruppeSortiert(eintraege: NavEintrag[]): NavEintrag[] {
   );
 }
 
-function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) => void }) {
+function Navigation({
+  seite,
+  pruefJahr,
+  onSeite
+}: {
+  seite: Seite;
+  pruefJahr: number | null;
+  onSeite: (wahl: Seitenwahl) => void;
+}) {
   const schmal = useSchmalViewport();
   const [menueOffen, setMenueOffen] = useState(false);
+  const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
   const schliessen = () => setMenueOffen(false);
 
+  useEffect(() => {
+    api<Abrechnungsjahr[]>("/api/abrechnungsjahre")
+      .then((zeilen) => setJahre([...zeilen].sort((a, b) => b.jahr - a.jahr)))
+      .catch(() => setJahre([]));
+  }, []);
+
+  const abrechnungItems: MenuItem[] = jahre.map((eintrag) => {
+    const pruefenAktiv = seite === "pruefen" && pruefJahr === eintrag.jahr;
+    return {
+      label: String(eintrag.jahr),
+      items: [
+        {
+          label: "Prüfen",
+          className: `nav-punkt${pruefenAktiv ? " nav-aktiv" : ""}`,
+          command: () => {
+            onSeite({ seite: "pruefen", jahr: eintrag.jahr });
+            schliessen();
+          }
+        }
+      ]
+    };
+  });
+
   const menueModell: MenuItem[] = [
-    navBefehl(NAV_EINHEITEN, onSeite, seite, schliessen),
     {
       label: "Bestand",
       items: navGruppeSortiert(NAV_BESTAND).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
@@ -195,15 +234,22 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
     {
       label: "Katalog",
       items: navGruppeSortiert(NAV_KATALOG).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
+    },
+    {
+      label: "Abrechnung",
+      items: abrechnungItems.length > 0
+        ? abrechnungItems
+        : [{ label: "Keine Abrechnungsjahre", disabled: true }]
     }
   ];
 
-  const aktuelleBezeichnung = [
-    NAV_EINHEITEN,
-    ...NAV_BESTAND,
-    ...NAV_KOSTEN,
-    ...NAV_KATALOG
-  ].find((eintrag) => eintrag.seite === seite)?.voll ?? "";
+  const aktuelleBezeichnung = seite === "pruefen" && pruefJahr != null
+    ? `Abrechnung ${pruefJahr} · Prüfen`
+    : [
+      ...NAV_BESTAND,
+      ...NAV_KOSTEN,
+      ...NAV_KATALOG
+    ].find((eintrag) => eintrag.seite === seite)?.voll ?? "";
 
   return (
     <nav style={{ marginBottom: "var(--app-nav-margin)" }}>
@@ -966,13 +1012,26 @@ function AbrechnungsjahreSeite({ onFehler }: { onFehler: (meldung: string | null
   );
 }
 
+function PruefenSeite({ jahr }: { jahr: number | null }) {
+  return (
+    <section>
+      <h2 style={{ fontSize: "1.25rem", marginTop: 0 }}>Prüfen{jahr != null ? ` · ${jahr}` : ""}</h2>
+      <p style={{ color: "var(--text-color-secondary)" }}>
+        {jahr != null
+          ? `Platzhalter für die Prüfung der Abrechnung ${jahr}.`
+          : "Kein Abrechnungsjahr ausgewählt."}
+      </p>
+    </section>
+  );
+}
+
 function Einheiten({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [liste, setListe] = useState<Einheit[]>([]);
   useEffect(() => {
     api<Einheit[]>("/api/mieteinheiten").then(setListe).catch((error) => onFehler(text(error)));
   }, []);
   return (
-    <DataTable value={liste} emptyMessage="Keine Mieteinheiten" style={volleBreite} tableStyle={{ width: "100%" }}>
+    <DataTable value={liste} emptyMessage="Keine Mieteinheiten">
       <Column header="Haus" body={(einheit: Einheit) => `${einheit.kuerzel} · ${einheit.gebaeude}`} />
       <Column field="bezeichnung" header="ID" />
       <Column field="wohnflaeche" header="Wohnfläche" />

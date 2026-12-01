@@ -12,7 +12,7 @@ Aus `backend/`:
 ./mvnw quarkus:dev
 ```
 
-Der Dev-Server hört auf Port 29215. Oberfläche und API liegen unter `http://localhost:29215/betriebskostenabrechnung/`. Der erste Start baut das Frontend mit npm. Die laufende Oberfläche ist dieser Build. Für Hot-Reload zusätzlich in `frontend/` `npm run dev` starten und `http://localhost:5173/betriebskostenabrechnung/` öffnen.
+Der Dev-Server hört auf Port 29215. Oberfläche und API liegen unter `http://localhost:29215/betriebskostenabrechnung/`. Quinoa startet Vite im Hintergrund und leitet UI-Anfragen dorthin weiter; Frontend-Änderungen erscheinen nach Speichern (HMR bzw. Browser-Refresh). Separates `npm run dev` ist nicht nötig.
 
 ## Anmeldung
 
