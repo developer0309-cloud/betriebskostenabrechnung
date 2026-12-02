@@ -16,12 +16,21 @@ import { Sidebar } from "primereact/sidebar";
 import { ApiFehler, api, tokenLesen, tokenSetzen } from "./api";
 import paket from "../package.json";
 
-type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten";
+type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten" | "pruefen" | "abrechnungErgebnis";
+
+/** Fachstatus der Abrechnungserstellung; Dateien sind Base64 (Protokoll UTF-8, PDF-Bytes). */
+type AbrechnungErstellenStatus = "OK" | "Error";
+type AbrechnungErstellenErgebnis = {
+  status: AbrechnungErstellenStatus;
+  protokolldatei: string;
+  abrechnungsdatei: string | null;
+};
 
 type NavEintrag = { seite: Seite; kurz: string; voll: string };
+type Seitenwahl = { seite: Seite; jahr?: number; ergebnis?: AbrechnungErstellenErgebnis };
 
-const NAV_EINHEITEN: NavEintrag = { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" };
 const NAV_BESTAND: NavEintrag[] = [
+  { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" },
   { seite: "personen", kurz: "Personen", voll: "Natürliche Personen" },
   { seite: "mieter", kurz: "Mieter", voll: "Mieter" },
   { seite: "vertraege", kurz: "Verträge", voll: "Mietverträge" }
@@ -84,6 +93,24 @@ type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
 type Kostenschluessel = { schluesselwert: string; beschreibung: string };
 type Kostenart = { name: string; beschreibung: string };
 type Konstante = { kuerzel: string; beschreibung: string; wert: number };
+type Pruefpunkt = {
+  code: string;
+  bezeichnung: string;
+  bestanden: boolean;
+  hinweis?: string | null;
+};
+type RelevanterMietvertrag = {
+  mieter: string | null;
+  mieteinheit: string;
+  von: string;
+  bis: string;
+};
+type PruefungErgebnis = {
+  jahr: number;
+  punkte: Pruefpunkt[];
+  abrechnungMoeglich: boolean;
+  mietvertraege: RelevanterMietvertrag[];
+};
 type Beleg = {
   id: number;
   abrechnungsjahr: number;
@@ -100,7 +127,19 @@ type Beleg = {
 export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
   const [seite, setSeite] = useState<Seite>("einheiten");
+  const [pruefJahr, setPruefJahr] = useState<number | null>(null);
+  const [abrechnungErgebnis, setAbrechnungErgebnis] = useState<AbrechnungErstellenErgebnis | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
+
+  const seiteWaehlen = ({ seite: naechste, jahr, ergebnis }: Seitenwahl) => {
+    setSeite(naechste);
+    if (naechste === "pruefen" || naechste === "abrechnungErgebnis") {
+      setPruefJahr(jahr ?? null);
+    } else {
+      setPruefJahr(null);
+    }
+    setAbrechnungErgebnis(naechste === "abrechnungErgebnis" ? ergebnis ?? null : null);
+  };
 
   if (!angemeldet) {
     return (
@@ -113,11 +152,14 @@ export function App() {
 
   return (
     <main style={{ maxWidth: "var(--app-page-max-width)", margin: "0 auto", padding: "var(--app-page-padding)" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "var(--app-section-gap)", marginBottom: "var(--app-section-gap)" }}>
-        <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Betriebskostenabrechnung</h1>
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "var(--app-section-gap)", marginBottom: "var(--app-section-gap)" }}>
+        <div>
+          <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Betriebskostenabrechnung</h1>
+          <Brotkrumen pfad={menuePfad(seite, pruefJahr)} />
+        </div>
         <Button label="Abmelden" outlined onClick={() => { tokenSetzen(null); setAngemeldet(false); }} />
       </header>
-      <Navigation seite={seite} onSeite={setSeite} />
+      <Navigation seite={seite} pruefJahr={pruefJahr} onSeite={seiteWaehlen} />
       {fehler && <Message severity="error" text={fehler} style={{ marginBottom: "var(--app-section-gap)", width: "100%" }} />}
       {seite === "personen" && <Personen onFehler={setFehler} />}
       {seite === "mieter" && <MieterSeite onFehler={setFehler} />}
@@ -129,6 +171,18 @@ export function App() {
       {seite === "kostenarten" && <KostenartenSeite onFehler={setFehler} />}
       {seite === "konstanten" && <KonstantenSeite onFehler={setFehler} />}
       {seite === "belege" && <Belege onFehler={setFehler} />}
+      {seite === "pruefen" && (
+        <PruefenSeite
+          jahr={pruefJahr}
+          onFehler={setFehler}
+          onErstellt={(jahr, ergebnis) => seiteWaehlen({ seite: "abrechnungErgebnis", jahr, ergebnis })}
+        />
+      )}
+      {seite === "abrechnungErgebnis" && (
+        pruefJahr != null && abrechnungErgebnis != null
+          ? <AbrechnungErgebnisSeite jahr={pruefJahr} ergebnis={abrechnungErgebnis} />
+          : <p style={{ color: "var(--text-color-secondary)" }}>Keine Ergebnisdaten. Bitte die Abrechnung erneut erstellen.</p>
+      )}
       <Fassung />
     </main>
   );
@@ -146,7 +200,7 @@ function useSchmalViewport() {
   return schmal;
 }
 
-function navBefehl(eintrag: NavEintrag, onSeite: (seite: Seite) => void, aktiv: Seite, extra?: () => void): MenuItem {
+function navBefehl(eintrag: NavEintrag, onSeite: (wahl: Seitenwahl) => void, aktiv: Seite, extra?: () => void): MenuItem {
   const aktivKlasse = aktiv === eintrag.seite ? " nav-aktiv" : "";
   return {
     label: eintrag.kurz,
@@ -165,7 +219,7 @@ function navBefehl(eintrag: NavEintrag, onSeite: (seite: Seite) => void, aktiv: 
       </a>
     ),
     command: () => {
-      onSeite(eintrag.seite);
+      onSeite({ seite: eintrag.seite });
       extra?.();
     }
   };
@@ -177,13 +231,86 @@ function navGruppeSortiert(eintraege: NavEintrag[]): NavEintrag[] {
   );
 }
 
-function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) => void }) {
+function menuePfad(seite: Seite, pruefJahr: number | null): string[] {
+  if (seite === "pruefen") {
+    return pruefJahr != null
+      ? ["Abrechnung", String(pruefJahr), "Prüfen"]
+      : ["Abrechnung", "Prüfen"];
+  }
+  if (seite === "abrechnungErgebnis") {
+    return pruefJahr != null
+      ? ["Abrechnung", String(pruefJahr), "Ergebnis"]
+      : ["Abrechnung", "Ergebnis"];
+  }
+  const bestand = NAV_BESTAND.find((eintrag) => eintrag.seite === seite);
+  if (bestand) {
+    return ["Bestand", bestand.kurz];
+  }
+  const kosten = NAV_KOSTEN.find((eintrag) => eintrag.seite === seite);
+  if (kosten) {
+    return ["Kosten", kosten.kurz];
+  }
+  const katalog = NAV_KATALOG.find((eintrag) => eintrag.seite === seite);
+  if (katalog) {
+    return ["Katalog", katalog.kurz];
+  }
+  return [];
+}
+
+function Brotkrumen({ pfad }: { pfad: string[] }) {
+  if (pfad.length === 0) {
+    return null;
+  }
+  return (
+    <nav aria-label="Brotkrumen" style={{ marginTop: "0.35rem", fontSize: "0.9375rem", color: "var(--text-color-secondary)" }}>
+      {pfad.map((teil, index) => (
+        <span key={`${teil}-${index}`}>
+          {index > 0 && <span aria-hidden="true"> › </span>}
+          <span>{teil}</span>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+function Navigation({
+  seite,
+  pruefJahr,
+  onSeite
+}: {
+  seite: Seite;
+  pruefJahr: number | null;
+  onSeite: (wahl: Seitenwahl) => void;
+}) {
   const schmal = useSchmalViewport();
   const [menueOffen, setMenueOffen] = useState(false);
+  const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
   const schliessen = () => setMenueOffen(false);
 
+  useEffect(() => {
+    api<Abrechnungsjahr[]>("/api/abrechnungsjahre")
+      .then((zeilen) => setJahre([...zeilen].sort((a, b) => b.jahr - a.jahr)))
+      .catch(() => setJahre([]));
+  }, []);
+
+  const abrechnungItems: MenuItem[] = jahre.map((eintrag) => {
+    const pruefenAktiv = seite === "pruefen" && pruefJahr === eintrag.jahr;
+    return {
+      label: String(eintrag.jahr),
+      items: [
+        {
+          label: "Prüfen",
+          className: `nav-punkt${pruefenAktiv ? " nav-aktiv" : ""}`,
+          command: () => {
+            onSeite({ seite: "pruefen", jahr: eintrag.jahr });
+            schliessen();
+          }
+        }
+      ]
+    };
+  });
+
   const menueModell: MenuItem[] = [
-    navBefehl(NAV_EINHEITEN, onSeite, seite, schliessen),
     {
       label: "Bestand",
       items: navGruppeSortiert(NAV_BESTAND).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
@@ -195,15 +322,14 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
     {
       label: "Katalog",
       items: navGruppeSortiert(NAV_KATALOG).map((eintrag) => navBefehl(eintrag, onSeite, seite, schliessen))
+    },
+    {
+      label: "Abrechnung",
+      items: abrechnungItems.length > 0
+        ? abrechnungItems
+        : [{ label: "Keine Abrechnungsjahre", disabled: true }]
     }
   ];
-
-  const aktuelleBezeichnung = [
-    NAV_EINHEITEN,
-    ...NAV_BESTAND,
-    ...NAV_KOSTEN,
-    ...NAV_KATALOG
-  ].find((eintrag) => eintrag.seite === seite)?.voll ?? "";
 
   return (
     <nav style={{ marginBottom: "var(--app-nav-margin)" }}>
@@ -228,15 +354,12 @@ function Navigation({ seite, onSeite }: { seite: Seite; onSeite: (seite: Seite) 
       `}</style>
       {schmal ? (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: "var(--app-section-gap)" }}>
-            <Button
-              icon="pi pi-bars"
-              aria-label="Menü öffnen"
-              outlined
-              onClick={() => setMenueOffen(true)}
-            />
-            <span style={{ fontSize: "0.9375rem", color: "var(--text-color-secondary)" }}>{aktuelleBezeichnung}</span>
-          </div>
+          <Button
+            icon="pi pi-bars"
+            aria-label="Menü öffnen"
+            outlined
+            onClick={() => setMenueOffen(true)}
+          />
           <Sidebar visible={menueOffen} onHide={schliessen} position="left" style={{ width: "16rem" }} header="Menü">
             <PanelMenu model={menueModell} style={{ width: "100%" }} />
           </Sidebar>
@@ -631,7 +754,7 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
       </form>
       <div style={{ ...volleBreite, display: "flex", justifyContent: "flex-start", marginBottom: "var(--app-section-gap, 8px)" }}>
         <Button
-          label="Übersicht"
+          label="Übersicht Umlagen"
           outlined
           onClick={() => {
             onFehler(null);
@@ -966,13 +1089,187 @@ function AbrechnungsjahreSeite({ onFehler }: { onFehler: (meldung: string | null
   );
 }
 
+function PruefenSeite({
+  jahr,
+  onFehler,
+  onErstellt
+}: {
+  jahr: number | null;
+  onFehler: (meldung: string | null) => void;
+  onErstellt: (jahr: number, ergebnis: AbrechnungErstellenErgebnis) => void;
+}) {
+  const [ergebnis, setErgebnis] = useState<PruefungErgebnis | null>(null);
+  const [laden, setLaden] = useState(false);
+  const [erstellen, setErstellen] = useState(false);
+
+  useEffect(() => {
+    if (jahr == null) {
+      setErgebnis(null);
+      return;
+    }
+    setLaden(true);
+    api<PruefungErgebnis>(`/api/abrechnung/${jahr}/pruefung`)
+      .then((daten) => {
+        setErgebnis(daten);
+        onFehler(null);
+      })
+      .catch((error) => {
+        setErgebnis(null);
+        onFehler(text(error));
+      })
+      .finally(() => setLaden(false));
+  }, [jahr]);
+
+  return (
+    <section>
+      {jahr == null ? (
+        <p style={{ color: "var(--text-color-secondary)" }}>Kein Abrechnungsjahr ausgewählt.</p>
+      ) : laden ? (
+        <p style={{ color: "var(--text-color-secondary)" }}>Prüfung läuft …</p>
+      ) : ergebnis == null ? null : (
+        <>
+          <Message
+            severity={ergebnis.abrechnungMoeglich ? "success" : "warn"}
+            text={`Abrechnung kann erstellt werden: ${ergebnis.abrechnungMoeglich ? "ja" : "nein"}`}
+            style={{ marginBottom: "var(--app-section-gap)", width: "100%" }}
+          />
+          <DataTable
+            value={ergebnis.punkte}
+            emptyMessage="Keine Prüfpunkte"
+            style={volleBreite}
+            tableStyle={{ width: "100%" }}
+          >
+            <Column
+              header="Status"
+              style={{ width: "8rem" }}
+              body={(punkt: Pruefpunkt) => (punkt.bestanden ? "bestanden" : "nicht bestanden")}
+            />
+            <Column field="bezeichnung" header="Prüfpunkt" />
+            <Column
+              header="Hinweis"
+              body={(punkt: Pruefpunkt) => punkt.hinweis ?? ""}
+            />
+          </DataTable>
+          <h3 style={{ fontSize: "1.1rem", marginTop: "var(--app-section-gap)" }}>
+            Relevante Mietverträge
+          </h3>
+          <DataTable
+            value={ergebnis.mietvertraege}
+            emptyMessage="Keine Mietverträge für dieses Jahr"
+            style={volleBreite}
+            tableStyle={{ width: "100%" }}
+          >
+            <Column field="mieter" header="Mieter" body={(zeile: RelevanterMietvertrag) => zeile.mieter ?? "—"} />
+            <Column field="mieteinheit" header="Mieteinheit" />
+            <Column header="Von" body={(zeile: RelevanterMietvertrag) => deutschesDatum(zeile.von)} />
+            <Column header="Bis" body={(zeile: RelevanterMietvertrag) => deutschesDatum(zeile.bis)} />
+          </DataTable>
+          <div style={{ marginTop: "var(--app-section-gap)", display: "flex", justifyContent: "center" }}>
+            <Button
+              label="Abrechnung erstellen"
+              disabled={!ergebnis.abrechnungMoeglich || erstellen}
+              loading={erstellen}
+              onClick={async () => {
+                onFehler(null);
+                setErstellen(true);
+                try {
+                  const antwort = await api<AbrechnungErstellenErgebnis>(
+                    `/api/abrechnung/${ergebnis.jahr}/erstellen`,
+                    { method: "POST" }
+                  );
+                  onErstellt(ergebnis.jahr, antwort);
+                } catch (error) {
+                  onFehler(text(error));
+                } finally {
+                  setErstellen(false);
+                }
+              }}
+            />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function AbrechnungErgebnisSeite({
+  jahr,
+  ergebnis
+}: {
+  jahr: number;
+  ergebnis: AbrechnungErstellenErgebnis;
+}) {
+  const erfolgreich = ergebnis.status === "OK";
+  const abrechnungsdateiInhalt = abrechnungsdateiInhaltAus(ergebnis.abrechnungsdatei);
+  const downloadMoeglich = erfolgreich && abrechnungsdateiInhalt != null;
+  const protokolllinien = protokolllinienAusBase64(ergebnis.protokolldatei);
+
+  return (
+    <section>
+      <Message
+        severity={erfolgreich ? "success" : "error"}
+        text={`Status: ${ergebnis.status}`}
+        style={{ marginBottom: "var(--app-section-gap)", width: "100%" }}
+      />
+      <div style={{ marginBottom: "var(--app-section-gap)" }}>
+        <Button
+          label="Abrechnung herunterladen"
+          icon="pi pi-download"
+          disabled={!downloadMoeglich}
+          onClick={() => {
+            if (abrechnungsdateiInhalt != null) {
+              dateiHerunterladen(abrechnungsdateiInhalt, `Abrechnung-${jahr}.pdf`, "application/pdf");
+            }
+          }}
+        />
+      </div>
+      <h3 style={{ fontSize: "1.1rem", marginTop: 0, marginBottom: "0.5rem" }}>Protokoll</h3>
+      <pre
+        style={{
+          ...volleBreite,
+          overflow: "auto",
+          maxHeight: "24rem",
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          fontSize: "0.875rem",
+          lineHeight: 1.45,
+          padding: "0.75rem 1rem",
+          background: "var(--surface-ground)",
+          border: "1px solid var(--surface-border)",
+          borderRadius: "var(--border-radius)",
+          marginTop: 0,
+          marginBottom: 0,
+          whiteSpace: "pre"
+        }}
+      >
+        {protokolllinien.map((zeile, index) => (
+          <div key={index}>
+            <span
+              style={{
+                color: "var(--text-color-secondary)",
+                userSelect: "none",
+                display: "inline-block",
+                minWidth: "3ch",
+                textAlign: "right",
+                marginRight: "1ch"
+              }}
+            >
+              {index + 1}
+            </span>
+            {zeile}
+          </div>
+        ))}
+      </pre>
+    </section>
+  );
+}
+
 function Einheiten({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [liste, setListe] = useState<Einheit[]>([]);
   useEffect(() => {
     api<Einheit[]>("/api/mieteinheiten").then(setListe).catch((error) => onFehler(text(error)));
   }, []);
   return (
-    <DataTable value={liste} emptyMessage="Keine Mieteinheiten" style={volleBreite} tableStyle={{ width: "100%" }}>
+    <DataTable value={liste} emptyMessage="Keine Mieteinheiten">
       <Column header="Haus" body={(einheit: Einheit) => `${einheit.kuerzel} · ${einheit.gebaeude}`} />
       <Column field="bezeichnung" header="ID" />
       <Column field="wohnflaeche" header="Wohnfläche" />
@@ -1230,10 +1527,11 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   );
 }
 
+/** Breakout über die max-width, aber mit demselben Seitenabstand wie die App-Shell. */
 const volleBreite = {
-  width: "100vw",
-  marginLeft: "calc(50% - 50vw)",
-  marginRight: "calc(50% - 50vw)"
+  width: "calc(100vw - 2 * var(--app-page-padding))",
+  marginLeft: "calc(50% - 50vw + var(--app-page-padding))",
+  marginRight: "calc(50% - 50vw + var(--app-page-padding))"
 };
 
 function deutschesDatum(iso: string) {
@@ -1271,4 +1569,51 @@ function hausAnzeige(gebaeudeId: number | null, kuerzel: string | null, haeuser:
 
 function text(error: unknown) {
   return error instanceof ApiFehler ? error.message : "Die Anfrage ist fehlgeschlagen.";
+}
+
+/** Liefert bereinigtes Base64 oder null bei null/leer/Whitespace/leerem Payload. */
+function abrechnungsdateiInhaltAus(abrechnungsdatei: string | null): string | null {
+  if (abrechnungsdatei == null) {
+    return null;
+  }
+  const bereinigt = abrechnungsdatei.trim();
+  if (bereinigt.length === 0) {
+    return null;
+  }
+  try {
+    if (atob(bereinigt).length === 0) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return bereinigt;
+}
+
+function base64NachBytes(base64: string): Uint8Array {
+  const binaer = atob(base64);
+  const bytes = new Uint8Array(binaer.length);
+  for (let index = 0; index < binaer.length; index++) {
+    bytes[index] = binaer.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function protokolllinienAusBase64(base64: string): string[] {
+  try {
+    const textInhalt = new TextDecoder("utf-8").decode(base64NachBytes(base64));
+    return textInhalt.split(/\r?\n/);
+  } catch {
+    return ["(Protokoll konnte nicht gelesen werden)"];
+  }
+}
+
+function dateiHerunterladen(base64: string, dateiname: string, mimeTyp: string) {
+  const blob = new Blob([base64NachBytes(base64)], { type: mimeTyp });
+  const url = URL.createObjectURL(blob);
+  const anker = document.createElement("a");
+  anker.href = url;
+  anker.download = dateiname;
+  anker.click();
+  URL.revokeObjectURL(url);
 }

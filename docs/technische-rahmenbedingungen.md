@@ -45,9 +45,7 @@ Lokaler Start aus dem Backend-Modul:
 ./mvnw quarkus:dev
 ```
 
-Der Dev-Server hört auf Port **29215** unter dem HTTP-Root `/betriebskostenabrechnung`. Ein Befehl startet Backend und Oberfläche zusammen. Das Backend liefert die mit Vite gebaute Oberfläche aus `META-INF/resources`. Änderungen an React-Quellen erscheinen dort erst nach `npm run build` im Modul `frontend/` und einem Neuladen der Seite. Die Oberfläche ist unter `http://localhost:29215/betriebskostenabrechnung/` erreichbar.
-
-Für Hot-Reload der Oberfläche bleibt das Backend auf Port 29215 laufen. Zusätzlich im Modul `frontend/` den Befehl `npm run dev` starten. Vite hört auf Port 5173, übersetzt die React-Quellen beim Speichern und leitet `/betriebskostenabrechnung/api` an das Backend weiter. Diese Oberfläche ist unter `http://localhost:5173/betriebskostenabrechnung/` erreichbar.
+Der Dev-Server hört auf Port **29215** unter dem HTTP-Root `/betriebskostenabrechnung`. Ein Befehl startet Backend und Oberfläche zusammen. Quarkus Quinoa baut und liefert die Vite-Oberfläche; im Dev-Modus startet Quinoa den Vite-Dev-Server (Port 5173) und proxied die UI. Frontend-Änderungen erscheinen nach Speichern ohne erneutes `npm run build` und ohne separates `npm run dev`. Die Oberfläche ist unter `http://localhost:29215/betriebskostenabrechnung/` erreichbar.
 
 Dieselben Konsolenausgaben schreibt Quarkus zusätzlich in eine Datei im Arbeitsverzeichnis des Backends. Die aktive Logdatei heißt `logs/betriebskostenabrechnung.log` und endet auf `.log`. Ein Neustart rotiert sie nicht. Erst wenn die Datei 10 MB erreicht, bleibt `betriebskostenabrechnung.log` die aktive Datei und das Archiv heißt `betriebskostenabrechnung.log.1`.
 

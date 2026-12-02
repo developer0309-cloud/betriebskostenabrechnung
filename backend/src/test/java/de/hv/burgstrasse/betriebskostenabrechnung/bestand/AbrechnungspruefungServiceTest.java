@@ -1,0 +1,199 @@
+package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.quarkus.test.TestTransaction;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+@QuarkusTest
+class AbrechnungspruefungServiceTest {
+    @Inject
+    AbrechnungspruefungService service;
+
+    @Test
+    void pruefungEnthaeltAchtPunkte() {
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertEquals(2025, ergebnis.jahr());
+        assertEquals(8, ergebnis.punkte().size());
+        assertEquals(
+                List.of(
+                        AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR,
+                        AbrechnungspruefungService.CODE_VERTRAEGE_LUECKENLOS,
+                        AbrechnungspruefungService.CODE_PERSONEN,
+                        AbrechnungspruefungService.CODE_BELEGE,
+                        AbrechnungspruefungService.CODE_VERTRAEGE_OHNE_UEBERLAPPUNG,
+                        AbrechnungspruefungService.CODE_EINHEITEN_STAMMDATEN,
+                        AbrechnungspruefungService.CODE_BELEGE_GUELTIG,
+                        AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL),
+                ergebnis.punkte().stream().map(AbrechnungspruefungService.Pruefpunkt::code).toList());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
+        assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE_GUELTIG).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL).bestanden());
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    void unbekanntesJahrScheitert() {
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(1999);
+        assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void vollstaendigeDatenlageBesteht() {
+        NatuerlichePerson person = person("Voll", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9301", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "12.34", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+        assertEquals(1, ergebnis.mietvertraege().size());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_EINHEITEN_STAMMDATEN).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE_GUELTIG).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL).bestanden());
+    }
+
+    @Test
+    @TestTransaction
+    void allgemeinstromMitPersonenBesteht() {
+        NatuerlichePerson person = person("Pers", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9310", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.PERSONEN);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL).bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void allgemeinstromMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Falsch", "Schluessel");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9311", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.RWMVH);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9311 → RWMVH"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void lueckeZwischenVertraegenJeEinheitScheitert() {
+        NatuerlichePerson person = person("Luecke", "Test");
+        Mieter mieter = mieter(person);
+        vertrag("VH-EG-9102", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 3, 31));
+        vertrag("VH-EG-9103", 1L, mieter, LocalDate.of(2025, 5, 1), LocalDate.of(2025, 12, 31));
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_VERTRAEGE_LUECKENLOS).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_VERTRAEGE_OHNE_UEBERLAPPUNG).bestanden());
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void ueberlappendeVertraegeWerdenGemeldet() {
+        NatuerlichePerson person = person("Ueber", "Lapp");
+        Mieter mieter = mieter(person);
+        Mietvertrag links = vertrag("VH-EG-9401", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 6, 30));
+        Mietvertrag rechts = vertrag("VH-EG-9402", 1L, mieter, LocalDate.of(2025, 6, 1), LocalDate.of(2025, 12, 31));
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        List<String> konflikte = AbrechnungspruefungService.ueberlappendeVertraege(List.of(links, rechts));
+        assertFalse(konflikte.isEmpty());
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_VERTRAEGE_OHNE_UEBERLAPPUNG).bestanden());
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    void lueckenErkennungOhnePersistenz() {
+        assertTrue(AbrechnungspruefungService.lueckenJeMieteinheit(2025, List.of()).isEmpty());
+        assertTrue(AbrechnungspruefungService.ueberlappendeVertraege(List.of()).isEmpty());
+    }
+
+    private static NatuerlichePerson person(String vorname, String nachname) {
+        NatuerlichePerson person = new NatuerlichePerson();
+        person.vorname = vorname;
+        person.nachname = nachname;
+        person.persist();
+        return person;
+    }
+
+    private static Mieter mieter(NatuerlichePerson person) {
+        Mieter mieter = new Mieter();
+        mieter.personen.add(person);
+        mieter.persist();
+        return mieter;
+    }
+
+    private static Mietvertrag vertrag(
+            String id, long mieteinheitId, Mieter mieter, LocalDate beginn, LocalDate ende) {
+        Mietvertrag vertrag = new Mietvertrag();
+        vertrag.id = id;
+        vertrag.mieteinheit = Mieteinheit.findById(mieteinheitId);
+        vertrag.mieter = mieter;
+        vertrag.vertragsbeginn = beginn;
+        vertrag.vertragsende = ende;
+        vertrag.erstelltAm = beginn;
+        vertrag.persist();
+        return vertrag;
+    }
+
+    private static Beleg beleg(
+            int jahr, String betrag, String kostenart, Kostenkennzeichen kennzeichen, Mieter mieter) {
+        Beleg beleg = new Beleg();
+        beleg.abrechnungsjahr = Abrechnungsjahr.findById(jahr);
+        beleg.betrag = new BigDecimal(betrag);
+        beleg.kostenart = Kostenart.findById(kostenart);
+        beleg.kennzeichen = kennzeichen;
+        beleg.mieter = mieter;
+        beleg.persist();
+        return beleg;
+    }
+
+    private static MietvertragKostenartZuordnung zuordnung(
+            Mietvertrag vertrag, String kostenart, Kostenschluessel schluessel) {
+        MietvertragKostenartZuordnung zeile = new MietvertragKostenartZuordnung();
+        zeile.mietvertrag = vertrag;
+        zeile.kostenart = Kostenart.findById(kostenart);
+        zeile.kostenschluessel = schluessel;
+        zeile.persist();
+        return zeile;
+    }
+
+    private static AbrechnungspruefungService.Pruefpunkt punkt(
+            AbrechnungspruefungService.Ergebnis ergebnis, String code) {
+        return ergebnis.punkte().stream()
+                .filter(zeile -> zeile.code().equals(code))
+                .findFirst()
+                .orElseThrow();
+    }
+}

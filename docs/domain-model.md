@@ -217,7 +217,7 @@ Bekannte Kostenarten:
 
 Die Kostenart für direkte Belege und weitere Kostenarten werden bei Bedarf ergänzt.
 
-Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Konkrete Paare sind noch nicht festgelegt.
+Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; weitere konkrete Paare sind noch nicht festgelegt.
 
 ## Kosten
 
@@ -236,9 +236,24 @@ Noch nicht genannt und deshalb ohne konkreten Inhalt:
 - Aussteller und Leistungszeitraum der Belege
 - Konkrete Jahre und Beträge der Betriebskostenvorauszahlungen
 
+## Prüfung vor Abrechnungserstellung
+
+Vor der Erstellung der Abrechnung prüft die Anwendung die Datengrundlage für ein Abrechnungsjahr. Das Ergebnis listet Prüfpunkte mit bestanden/nicht bestanden und den Gesamtstatus „Abrechnung kann erstellt werden: ja/nein“. Abrechnung ist nur möglich, wenn alle Punkte bestanden sind. Zusätzlich listet das Ergebnis alle Mietverträge, die das Kalenderjahr schneiden oder berühren (Mieter, Mieteinheit, von, bis).
+
+Geprüfte Punkte:
+
+- Abrechnungsjahr existiert im Katalog
+- Für jede Mieteinheit sind die Mietverträge in diesem Kalenderjahr lückenlos (keine Lücke zwischen den auf das Jahr geschnittenen Vertragszeiträumen)
+- Jeder Mieter der Mietverträge, die das Jahr betreffen, hat mindestens eine natürliche Person
+- Belege für das Jahr sind vorhanden und haben alle eine Kostenart
+- Keine überlappenden Mietverträge derselben Mieteinheit im Jahr
+- Häuser und Einheiten der betroffenen Verträge sind vollständig (Wohnfläche, Rauchwarnmelder)
+- Keine offenen oder ungültigen Belege (Betrag und Jahrzuordnung; Valuta ist im Modell durch die Jahrzuordnung ersetzt)
+- Aktive Mietverträge mit Umlage Allgemeinstrom verwenden dafür nur Wohnfläche oder Personen
+
 ## Offen
 
-- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet
+- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen)
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
 - Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung

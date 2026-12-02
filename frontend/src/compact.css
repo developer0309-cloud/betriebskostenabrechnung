@@ -13,9 +13,9 @@
   --border-radius: 4px;
   --focus-ring: 0 0 0 0.15rem #99f6e4;
 
-  /* App-Shell (von App.tsx über var() genutzt) */
+  /* App-Shell (von App.tsx über var() genutzt; volleBreite-Breakout rechnet denselben Abstand ein) */
   --app-page-max-width: 1100px;
-  --app-page-padding: 0.75rem;
+  --app-page-padding: 1rem;
   --app-title-size: 1.35rem;
   --app-section-gap: 0.5rem;
   --app-form-gap: 0.5rem;
