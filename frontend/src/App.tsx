@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Button } from "primereact/button";
 import { Column } from "primereact/column";
 import { DataTable } from "primereact/datatable";
@@ -13,14 +13,21 @@ import { MultiSelect } from "primereact/multiselect";
 import { PanelMenu } from "primereact/panelmenu";
 import { Password } from "primereact/password";
 import { Sidebar } from "primereact/sidebar";
-import { Toast } from "primereact/toast";
 import { ApiFehler, api, tokenLesen, tokenSetzen } from "./api";
 import paket from "../package.json";
 
-type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten" | "pruefen";
+type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheiten" | "belege" | "kostenschluessel" | "abrechnungsjahre" | "konstanten" | "kostenarten" | "pruefen" | "abrechnungErgebnis";
+
+/** Fachstatus der Abrechnungserstellung; Dateien sind Base64 (Protokoll UTF-8, PDF-Bytes). */
+type AbrechnungErstellenStatus = "OK" | "Error";
+type AbrechnungErstellenErgebnis = {
+  status: AbrechnungErstellenStatus;
+  protokolldatei: string;
+  abrechnungsdatei: string | null;
+};
 
 type NavEintrag = { seite: Seite; kurz: string; voll: string };
-type Seitenwahl = { seite: Seite; jahr?: number };
+type Seitenwahl = { seite: Seite; jahr?: number; ergebnis?: AbrechnungErstellenErgebnis };
 
 const NAV_BESTAND: NavEintrag[] = [
   { seite: "einheiten", kurz: "Einheiten", voll: "Mieteinheiten" },
@@ -121,11 +128,17 @@ export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
   const [seite, setSeite] = useState<Seite>("einheiten");
   const [pruefJahr, setPruefJahr] = useState<number | null>(null);
+  const [abrechnungErgebnis, setAbrechnungErgebnis] = useState<AbrechnungErstellenErgebnis | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
 
-  const seiteWaehlen = ({ seite: naechste, jahr }: Seitenwahl) => {
+  const seiteWaehlen = ({ seite: naechste, jahr, ergebnis }: Seitenwahl) => {
     setSeite(naechste);
-    setPruefJahr(naechste === "pruefen" ? jahr ?? null : null);
+    if (naechste === "pruefen" || naechste === "abrechnungErgebnis") {
+      setPruefJahr(jahr ?? null);
+    } else {
+      setPruefJahr(null);
+    }
+    setAbrechnungErgebnis(naechste === "abrechnungErgebnis" ? ergebnis ?? null : null);
   };
 
   if (!angemeldet) {
@@ -158,7 +171,18 @@ export function App() {
       {seite === "kostenarten" && <KostenartenSeite onFehler={setFehler} />}
       {seite === "konstanten" && <KonstantenSeite onFehler={setFehler} />}
       {seite === "belege" && <Belege onFehler={setFehler} />}
-      {seite === "pruefen" && <PruefenSeite jahr={pruefJahr} onFehler={setFehler} />}
+      {seite === "pruefen" && (
+        <PruefenSeite
+          jahr={pruefJahr}
+          onFehler={setFehler}
+          onErstellt={(jahr, ergebnis) => seiteWaehlen({ seite: "abrechnungErgebnis", jahr, ergebnis })}
+        />
+      )}
+      {seite === "abrechnungErgebnis" && (
+        pruefJahr != null && abrechnungErgebnis != null
+          ? <AbrechnungErgebnisSeite jahr={pruefJahr} ergebnis={abrechnungErgebnis} />
+          : <p style={{ color: "var(--text-color-secondary)" }}>Keine Ergebnisdaten. Bitte die Abrechnung erneut erstellen.</p>
+      )}
       <Fassung />
     </main>
   );
@@ -212,6 +236,11 @@ function menuePfad(seite: Seite, pruefJahr: number | null): string[] {
     return pruefJahr != null
       ? ["Abrechnung", String(pruefJahr), "Prüfen"]
       : ["Abrechnung", "Prüfen"];
+  }
+  if (seite === "abrechnungErgebnis") {
+    return pruefJahr != null
+      ? ["Abrechnung", String(pruefJahr), "Ergebnis"]
+      : ["Abrechnung", "Ergebnis"];
   }
   const bestand = NAV_BESTAND.find((eintrag) => eintrag.seite === seite);
   if (bestand) {
@@ -1062,14 +1091,16 @@ function AbrechnungsjahreSeite({ onFehler }: { onFehler: (meldung: string | null
 
 function PruefenSeite({
   jahr,
-  onFehler
+  onFehler,
+  onErstellt
 }: {
   jahr: number | null;
   onFehler: (meldung: string | null) => void;
+  onErstellt: (jahr: number, ergebnis: AbrechnungErstellenErgebnis) => void;
 }) {
   const [ergebnis, setErgebnis] = useState<PruefungErgebnis | null>(null);
   const [laden, setLaden] = useState(false);
-  const toast = useRef<Toast>(null);
+  const [erstellen, setErstellen] = useState(false);
 
   useEffect(() => {
     if (jahr == null) {
@@ -1091,7 +1122,6 @@ function PruefenSeite({
 
   return (
     <section>
-      <Toast ref={toast} />
       {jahr == null ? (
         <p style={{ color: "var(--text-color-secondary)" }}>Kein Abrechnungsjahr ausgewählt.</p>
       ) : laden ? (
@@ -1137,19 +1167,96 @@ function PruefenSeite({
           <div style={{ marginTop: "var(--app-section-gap)", display: "flex", justifyContent: "center" }}>
             <Button
               label="Abrechnung erstellen"
-              disabled={!ergebnis.abrechnungMoeglich}
-              onClick={() => {
-                toast.current?.show({
-                  severity: "info",
-                  summary: "Noch nicht umgesetzt",
-                  detail: `Die Erstellung der Abrechnung ${ergebnis.jahr} folgt.`,
-                  life: 4000
-                });
+              disabled={!ergebnis.abrechnungMoeglich || erstellen}
+              loading={erstellen}
+              onClick={async () => {
+                onFehler(null);
+                setErstellen(true);
+                try {
+                  const antwort = await api<AbrechnungErstellenErgebnis>(
+                    `/api/abrechnung/${ergebnis.jahr}/erstellen`,
+                    { method: "POST" }
+                  );
+                  onErstellt(ergebnis.jahr, antwort);
+                } catch (error) {
+                  onFehler(text(error));
+                } finally {
+                  setErstellen(false);
+                }
               }}
             />
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+function AbrechnungErgebnisSeite({
+  jahr,
+  ergebnis
+}: {
+  jahr: number;
+  ergebnis: AbrechnungErstellenErgebnis;
+}) {
+  const erfolgreich = ergebnis.status === "OK";
+  const abrechnungsdateiInhalt = abrechnungsdateiInhaltAus(ergebnis.abrechnungsdatei);
+  const downloadMoeglich = erfolgreich && abrechnungsdateiInhalt != null;
+  const protokolllinien = protokolllinienAusBase64(ergebnis.protokolldatei);
+
+  return (
+    <section>
+      <Message
+        severity={erfolgreich ? "success" : "error"}
+        text={`Status: ${ergebnis.status}`}
+        style={{ marginBottom: "var(--app-section-gap)", width: "100%" }}
+      />
+      <div style={{ marginBottom: "var(--app-section-gap)" }}>
+        <Button
+          label="Abrechnung herunterladen"
+          icon="pi pi-download"
+          disabled={!downloadMoeglich}
+          onClick={() => {
+            if (abrechnungsdateiInhalt != null) {
+              dateiHerunterladen(abrechnungsdateiInhalt, `Abrechnung-${jahr}.pdf`, "application/pdf");
+            }
+          }}
+        />
+      </div>
+      <h3 style={{ fontSize: "1.1rem", marginTop: 0, marginBottom: "0.5rem" }}>Protokoll</h3>
+      <pre
+        style={{
+          overflow: "auto",
+          maxHeight: "24rem",
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          fontSize: "0.875rem",
+          lineHeight: 1.45,
+          padding: "0.75rem 1rem",
+          background: "var(--surface-ground)",
+          border: "1px solid var(--surface-border)",
+          borderRadius: "var(--border-radius)",
+          margin: 0,
+          whiteSpace: "pre"
+        }}
+      >
+        {protokolllinien.map((zeile, index) => (
+          <div key={index}>
+            <span
+              style={{
+                color: "var(--text-color-secondary)",
+                userSelect: "none",
+                display: "inline-block",
+                minWidth: "3ch",
+                textAlign: "right",
+                marginRight: "1ch"
+              }}
+            >
+              {index + 1}
+            </span>
+            {zeile}
+          </div>
+        ))}
+      </pre>
     </section>
   );
 }
@@ -1418,10 +1525,11 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   );
 }
 
+/** Breakout über die max-width, aber mit demselben Seitenabstand wie die App-Shell. */
 const volleBreite = {
-  width: "100vw",
-  marginLeft: "calc(50% - 50vw)",
-  marginRight: "calc(50% - 50vw)"
+  width: "calc(100vw - 2 * var(--app-page-padding))",
+  marginLeft: "calc(50% - 50vw + var(--app-page-padding))",
+  marginRight: "calc(50% - 50vw + var(--app-page-padding))"
 };
 
 function deutschesDatum(iso: string) {
@@ -1459,4 +1567,51 @@ function hausAnzeige(gebaeudeId: number | null, kuerzel: string | null, haeuser:
 
 function text(error: unknown) {
   return error instanceof ApiFehler ? error.message : "Die Anfrage ist fehlgeschlagen.";
+}
+
+/** Liefert bereinigtes Base64 oder null bei null/leer/Whitespace/leerem Payload. */
+function abrechnungsdateiInhaltAus(abrechnungsdatei: string | null): string | null {
+  if (abrechnungsdatei == null) {
+    return null;
+  }
+  const bereinigt = abrechnungsdatei.trim();
+  if (bereinigt.length === 0) {
+    return null;
+  }
+  try {
+    if (atob(bereinigt).length === 0) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return bereinigt;
+}
+
+function base64NachBytes(base64: string): Uint8Array {
+  const binaer = atob(base64);
+  const bytes = new Uint8Array(binaer.length);
+  for (let index = 0; index < binaer.length; index++) {
+    bytes[index] = binaer.charCodeAt(index);
+  }
+  return bytes;
+}
+
+function protokolllinienAusBase64(base64: string): string[] {
+  try {
+    const textInhalt = new TextDecoder("utf-8").decode(base64NachBytes(base64));
+    return textInhalt.split(/\r?\n/);
+  } catch {
+    return ["(Protokoll konnte nicht gelesen werden)"];
+  }
+}
+
+function dateiHerunterladen(base64: string, dateiname: string, mimeTyp: string) {
+  const blob = new Blob([base64NachBytes(base64)], { type: mimeTyp });
+  const url = URL.createObjectURL(blob);
+  const anker = document.createElement("a");
+  anker.href = url;
+  anker.download = dateiname;
+  anker.click();
+  URL.revokeObjectURL(url);
 }

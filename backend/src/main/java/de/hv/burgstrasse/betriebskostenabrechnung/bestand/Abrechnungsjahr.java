@@ -13,11 +13,15 @@ public class Abrechnungsjahr extends PanacheEntityBase {
     @Id
     public Integer jahr;
 
+    public Abrechnungsjahrzeitraum zeitraum() {
+        return Abrechnungsjahrzeitraum.aus(this);
+    }
+
     public LocalDate von() {
-        return LocalDate.of(jahr, 1, 1);
+        return zeitraum().von();
     }
 
     public LocalDate bis() {
-        return LocalDate.of(jahr, 12, 31);
+        return zeitraum().bis();
     }
 }

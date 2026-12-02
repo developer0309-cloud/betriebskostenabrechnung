@@ -217,7 +217,7 @@ Bekannte Kostenarten:
 
 Die Kostenart für direkte Belege und weitere Kostenarten werden bei Bedarf ergänzt.
 
-Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Konkrete Paare sind noch nicht festgelegt.
+Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; weitere konkrete Paare sind noch nicht festgelegt.
 
 ## Kosten
 
@@ -249,10 +249,11 @@ Geprüfte Punkte:
 - Keine überlappenden Mietverträge derselben Mieteinheit im Jahr
 - Häuser und Einheiten der betroffenen Verträge sind vollständig (Wohnfläche, Rauchwarnmelder)
 - Keine offenen oder ungültigen Belege (Betrag und Jahrzuordnung; Valuta ist im Modell durch die Jahrzuordnung ersetzt)
+- Aktive Mietverträge mit Umlage Allgemeinstrom verwenden dafür nur Wohnfläche oder Personen
 
 ## Offen
 
-- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet
+- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen)
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
 - Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung
