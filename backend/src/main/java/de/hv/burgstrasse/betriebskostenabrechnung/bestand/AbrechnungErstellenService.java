@@ -4,7 +4,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
-import java.util.function.Consumer;
+import java.util.List;
+import java.util.function.BiConsumer;
 
 /**
  * Stub: erstellt noch keine echte Abrechnung, liefert aber Protokoll und Platzhalter-PDF.
@@ -36,15 +37,21 @@ public class AbrechnungErstellenService {
     AllgemeinstromBerechnung allgemeinstromBerechnung;
 
     public Ergebnis erstellen(int jahr) {
-        return erstellen(jahr, protokoll -> allgemeinstromBerechnung.berechnen(jahr, protokoll));
+        return erstellen(
+                jahr,
+                (protokoll, aktive) -> allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive));
     }
 
     /** Package-sichtbar für Tests des Fehlerpfads. */
-    Ergebnis erstellen(int jahr, Consumer<Protokoll> kostenartenSchritt) {
+    Ergebnis erstellen(int jahr, BiConsumer<Protokoll, List<Mietvertrag>> kostenartenSchritt) {
         Protokoll protokoll = new Protokoll();
         protokoll.zeile("Abrechnung erstellen für Kalenderjahr %d", jahr);
         try {
-            kostenartenSchritt.accept(protokoll);
+            List<Mietvertrag> aktive = aktiveMietvertraegeImJahr(jahr);
+            protokoll.zeile(
+                    "Kalenderjahr %d — %d aktive Mietverträge im Abrechnungsjahrzeitraum",
+                    jahr, aktive.size());
+            kostenartenSchritt.accept(protokoll, aktive);
             protokoll.zeile("Allgemeinstrom-Berechnung abgeschlossen.");
             protokoll.zeile("Stub: Abrechnung erfolgreich erstellt.");
             return Ergebnis.ok(protokoll.text());
@@ -53,6 +60,18 @@ public class AbrechnungErstellenService {
             protokoll.zeile("Fehler: %s", grund);
             return Ergebnis.fehler(protokoll.text());
         }
+    }
+
+    /**
+     * Aktive Mietverträge im Abrechnungsjahrzeitraum, sortiert wie die Mietvertrags-Übersicht.
+     * Einstiegsmenge für die Kostenarten-Subroutinen.
+     */
+    static List<Mietvertrag> aktiveMietvertraegeImJahr(int jahr) {
+        return Mietvertrag.<Mietvertrag>listAll().stream()
+                .filter(vertrag -> Vertragsregeln.jahrSchneidetVertragszeit(
+                        jahr, vertrag.vertragsbeginn, vertrag.vertragsende))
+                .sorted(Mietvertrag.NACH_UEBERSICHT)
+                .toList();
     }
 
     /**

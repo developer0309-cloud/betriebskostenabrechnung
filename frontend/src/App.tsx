@@ -1226,6 +1226,7 @@ function AbrechnungErgebnisSeite({
       <h3 style={{ fontSize: "1.1rem", marginTop: 0, marginBottom: "0.5rem" }}>Protokoll</h3>
       <pre
         style={{
+          ...volleBreite,
           overflow: "auto",
           maxHeight: "24rem",
           fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
@@ -1235,7 +1236,8 @@ function AbrechnungErgebnisSeite({
           background: "var(--surface-ground)",
           border: "1px solid var(--surface-border)",
           borderRadius: "var(--border-radius)",
-          margin: 0,
+          marginTop: 0,
+          marginBottom: 0,
           whiteSpace: "pre"
         }}
       >

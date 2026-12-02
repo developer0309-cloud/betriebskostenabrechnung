@@ -17,16 +17,33 @@ class AbrechnungErstellenServiceTest {
     AbrechnungErstellenService service;
 
     @Test
-    void erstellenLiefertOkMitStubPdfUndProtokollinhalt() {
+    void erstellenOhneRelevanteVertraegeLiefertErrorMitProtokoll() {
         AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(2025);
+        assertEquals(AbrechnungErstellenStatus.Error, ergebnis.status());
+        assertNotNull(ergebnis.protokolldatei());
+        assertNull(ergebnis.abrechnungsdatei());
+        String protokoll = AbrechnungErstellenService.textAusBase64(ergebnis.protokolldatei());
+        assertTrue(protokoll.contains("Abrechnung erstellen für Kalenderjahr 2025"));
+        assertTrue(protokoll.contains("aktive Mietverträge im Abrechnungsjahrzeitraum"));
+        assertTrue(protokoll.contains("Kalenderjahr 2025 — Berechnung Allgemeinstrom"));
+        assertTrue(protokoll.contains("Jahresdauer:"));
+        assertTrue(protokoll.contains("Allgemeinstrom Belegbetrag:"));
+        assertTrue(protokoll.contains("Keine relevanten Mietverträge"));
+        assertTrue(protokoll.contains("Fehler:"));
+    }
+
+    @Test
+    void erstellenMitStubCallbackLiefertOkMitStubPdfUndProtokollinhalt() {
+        AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(
+                2025,
+                (protokoll, aktive) -> protokoll.zeile("Kalenderjahr 2025 — Stub-Kostenartenlauf"));
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
         assertNotNull(ergebnis.protokolldatei());
         assertNotNull(ergebnis.abrechnungsdatei());
         String protokoll = AbrechnungErstellenService.textAusBase64(ergebnis.protokolldatei());
         assertTrue(protokoll.contains("Abrechnung erstellen für Kalenderjahr 2025"));
-        assertTrue(protokoll.contains("Kalenderjahr 2025 — Berechnung Allgemeinstrom"));
-        assertTrue(protokoll.contains("Jahresdauer:"));
-        assertTrue(protokoll.contains("Allgemeinstrom Belegbetrag:"));
+        assertTrue(protokoll.contains("aktive Mietverträge im Abrechnungsjahrzeitraum"));
+        assertTrue(protokoll.contains("Stub-Kostenartenlauf"));
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Stub: Abrechnung erfolgreich erstellt."));
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
@@ -36,7 +53,8 @@ class AbrechnungErstellenServiceTest {
     @Test
     void erstellenBeiFehlerLiefertErrorOhnePdfMitFehlergrundImProtokoll() {
         AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(
-                2025, protokoll -> {
+                2025,
+                (protokoll, aktive) -> {
                     protokoll.zeile("Vor dem Fehler");
                     throw new IllegalStateException("Subroutine fehlgeschlagen");
                 });
@@ -44,6 +62,7 @@ class AbrechnungErstellenServiceTest {
         assertNull(ergebnis.abrechnungsdatei());
         String protokoll = AbrechnungErstellenService.textAusBase64(ergebnis.protokolldatei());
         assertTrue(protokoll.contains("Abrechnung erstellen für Kalenderjahr 2025"));
+        assertTrue(protokoll.contains("aktive Mietverträge im Abrechnungsjahrzeitraum"));
         assertTrue(protokoll.contains("Vor dem Fehler"));
         assertTrue(protokoll.contains("Fehler: Subroutine fehlgeschlagen"));
     }

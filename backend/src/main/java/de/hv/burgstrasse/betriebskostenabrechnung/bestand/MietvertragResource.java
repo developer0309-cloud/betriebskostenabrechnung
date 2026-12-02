@@ -15,7 +15,6 @@ import jakarta.ws.rs.core.MediaType;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -36,11 +35,7 @@ public class MietvertragResource {
     public List<Ansicht> list() {
         // Analog Mieteinheiten: VH vor HH, dann Mieteinheit-ID; danach Vertragsbeginn (Von).
         return Mietvertrag.<Mietvertrag>listAll().stream()
-                .sorted(Comparator
-                        .comparing((Mietvertrag vertrag) -> vertrag.mieteinheit.gebaeude.id)
-                        .thenComparing(vertrag -> vertrag.mieteinheit.id)
-                        .thenComparing(vertrag -> vertrag.vertragsbeginn)
-                        .thenComparing(vertrag -> vertrag.id))
+                .sorted(Mietvertrag.NACH_UEBERSICHT)
                 .map(Ansicht::von)
                 .toList();
     }

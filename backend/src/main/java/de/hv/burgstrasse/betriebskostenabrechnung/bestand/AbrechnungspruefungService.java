@@ -39,11 +39,7 @@ public class AbrechnungspruefungService {
         List<Mietvertrag> vertraegeImJahr = Mietvertrag.<Mietvertrag>listAll().stream()
                 .filter(vertrag -> Vertragsregeln.jahrSchneidetVertragszeit(
                         jahr, vertrag.vertragsbeginn, vertrag.vertragsende))
-                .sorted(Comparator
-                        .comparing((Mietvertrag vertrag) -> vertrag.mieteinheit.gebaeude.id)
-                        .thenComparing(vertrag -> vertrag.mieteinheit.id)
-                        .thenComparing(vertrag -> vertrag.vertragsbeginn)
-                        .thenComparing(vertrag -> vertrag.id))
+                .sorted(Mietvertrag.NACH_UEBERSICHT)
                 .toList();
 
         List<String> luecken = lueckenJeMieteinheit(jahr, vertraegeImJahr);
