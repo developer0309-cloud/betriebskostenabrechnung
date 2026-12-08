@@ -372,7 +372,7 @@ class NiederschlagswasserBerechnungTest {
                 "VH-EG-8741", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag);
         beleg(2025, "20.00");
-        // Einstieg ruft auch Allgemeinstrom auf — beide Kostenarten brauchen Umlage + Beleg
+        // Einstieg ruft auch Allgemeinstrom und Müllabfuhr auf — alle brauchen Umlage + Beleg
         MietvertragKostenartZuordnung strom = new MietvertragKostenartZuordnung();
         strom.mietvertrag = vertrag;
         strom.kostenart = Kostenart.findById(AllgemeinstromBerechnung.KOSTENART_NAME);
@@ -384,6 +384,17 @@ class NiederschlagswasserBerechnungTest {
         stromBeleg.kostenart = Kostenart.findById(AllgemeinstromBerechnung.KOSTENART_NAME);
         stromBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         stromBeleg.persist();
+        MietvertragKostenartZuordnung muell = new MietvertragKostenartZuordnung();
+        muell.mietvertrag = vertrag;
+        muell.kostenart = Kostenart.findById(MuellabfuhrBerechnung.KOSTENART_NAME);
+        muell.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        muell.persist();
+        Beleg muellBeleg = new Beleg();
+        muellBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        muellBeleg.betrag = new BigDecimal("12.00");
+        muellBeleg.kostenart = Kostenart.findById(MuellabfuhrBerechnung.KOSTENART_NAME);
+        muellBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        muellBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -395,6 +406,7 @@ class NiederschlagswasserBerechnungTest {
         assertTrue(protokoll.contains("finale Gesamtsumme Niederschlagswasser:"));
         assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {

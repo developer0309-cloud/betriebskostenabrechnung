@@ -39,12 +39,17 @@ public class AbrechnungErstellenService {
     @Inject
     NiederschlagswasserBerechnung niederschlagswasserBerechnung;
 
+    @Inject
+    MuellabfuhrBerechnung muellabfuhrBerechnung;
+
     public Ergebnis erstellen(int jahr) {
         return erstellen(jahr, (protokoll, aktive) -> {
             allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive);
             protokoll.zeile("Allgemeinstrom-Berechnung abgeschlossen.");
             niederschlagswasserBerechnung.berechnen(jahr, protokoll, aktive);
             protokoll.zeile("Niederschlagswasser-Berechnung abgeschlossen.");
+            muellabfuhrBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Müllabfuhr-Berechnung abgeschlossen.");
         });
     }
 

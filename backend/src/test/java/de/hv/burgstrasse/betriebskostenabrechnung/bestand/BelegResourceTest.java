@@ -20,7 +20,7 @@ class BelegResourceTest {
                 .get("/api/belege/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(4))
+                .body("", hasSize(5))
                 .body("[0].name", equalTo("Allgemeinstrom"));
 
         Integer id = given()

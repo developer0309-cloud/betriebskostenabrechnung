@@ -19,7 +19,7 @@ class KostenartResourceTest {
                 .get("/api/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(4))
+                .body("", hasSize(5))
                 .body("[0].name", equalTo("Allgemeinstrom"))
                 .body("[0].beschreibung", equalTo(
                         "Allgemeinstrom abzgl. Betriebsstromkosten Heizung VH und abzgl. Betriebsstromkosten Heizung HH"))
@@ -29,8 +29,10 @@ class KostenartResourceTest {
                 .body("[2].name", equalTo("BetriebsstromHzVH"))
                 .body("[2].beschreibung", equalTo(
                         "Betriebsstrom Heizung VH. Ergibt sich aus 3% der Brennstoffkosten für das Vorderhaus"))
-                .body("[3].name", equalTo("Niederschlagswasser"))
-                .body("[3].beschreibung", equalTo("Niederschlagswasser"));
+                .body("[3].name", equalTo("Müllabfuhr"))
+                .body("[3].beschreibung", equalTo("Müllabfuhr/ Müllbeseitigung"))
+                .body("[4].name", equalTo("Niederschlagswasser"))
+                .body("[4].beschreibung", equalTo("Niederschlagswasser"));
     }
 
     private static String token() {

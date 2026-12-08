@@ -25,7 +25,9 @@ public class AbrechnungspruefungService {
     static final String CODE_BELEGE_GUELTIG = "BELEGE_GUELTIG";
     static final String CODE_ALLGEMEINSTROM_SCHLUESSEL = "ALLGEMEINSTROM_SCHLUESSEL";
     static final String CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL = "NIEDERSCHLAGSWASSER_SCHLUESSEL";
+    static final String CODE_MUELLABFUHR_SCHLUESSEL = "MUELLABFUHR_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
+    static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -123,6 +125,16 @@ public class AbrechnungspruefungService {
                 niederschlagswasserSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeNiederschlagswasser)));
+
+        List<String> unzulaessigeMuellabfuhr = muellabfuhrMitFalschemSchluessel(vertraegeImJahr);
+        boolean muellabfuhrSchluesselOk = unzulaessigeMuellabfuhr.isEmpty();
+        punkte.add(punkt(
+                CODE_MUELLABFUHR_SCHLUESSEL,
+                "Müllabfuhr-Umlagen nur Wohnfläche",
+                muellabfuhrSchluesselOk,
+                muellabfuhrSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeMuellabfuhr)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -299,6 +311,24 @@ public class AbrechnungspruefungService {
         return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
                 .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
                 .filter(zeile -> KOSTENART_NIEDERSCHLAGSWASSER.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Müllabfuhr ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne Müllabfuhr-Umlage gelten als ok.
+     */
+    static List<String> muellabfuhrMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> KOSTENART_MUELLABFUHR.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()
