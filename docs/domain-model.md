@@ -21,7 +21,7 @@ Ein Kontext. Bestand und die jährliche Verteilung der Betriebskosten gehören z
 | Mietvertrag | Regelt die Beziehung genau einer Mieteinheit und genau eines Mieters. Die Identifikation lautet `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>`. Hat tagesbasierten Vertragsbeginn und tagesbasiertes Vertragsende. Enthält die Zuordnung von Kostenart zu Kostenschlüssel |
 | Betriebskostenvorauszahlung | Geleistete Vorauszahlung eines Mieters. Hat ein Abrechnungsjahr und einen Betrag in EUR und ist genau einem Mieter zugeordnet |
 | Verteilung | Verteilung der Betriebskosten genau einer Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Darin liegen Kostenarten und Belege. Eine festgestellte Verteilung bleibt unverändert |
-| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Müllabfuhr, Niederschlagswasser |
+| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Müllabfuhr, Niederschlagswasser, Strassenreinigung |
 | Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Abrechnungsjahr, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart und das Kennzeichen direkt oder indirekt. Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter |
 | Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, direkt mit „Direkte Kostenzuordnung“, Personen mit „Anzahl Personen“, RWMHH mit „Anzahl Rauchwarnmelder Hinterhaus“ und RWMVH mit „Anzahl Rauchwarnmelder Vorderhaus“ |
 | Konstante | Katalogwert mit Kürzel, Beschreibung und Wert. Bekannt: LFl (Liegenschaftsfläche, 554,30), MietFlHH (Mietfläche Hinterhaus, 174,85), MietFlVH (Mietfläche Vorderhaus, 379,45), RWMHH (Rauchwarnmelder Hinterhaus, 8), RWMVH (Rauchwarnmelder Vorderhaus, 13), WohnFlHH (Wohnfläche Hinterhaus = HH ohne Lager, 128,73), WohnFlVH (Wohnfläche Vorderhaus, 379,45) |
@@ -173,7 +173,7 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 **Entitäten**
 
 - **Verteilung.** Verweist auf genau eine Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Status ist `Entwurf` oder `festgestellt`. Hat eine Fassung.
-- **Kostenart.** Kostengruppe mit Name und Beschreibung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Bekannt sind Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Müllabfuhr und Niederschlagswasser.
+- **Kostenart.** Kostengruppe mit Name und Beschreibung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Bekannt sind Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Müllabfuhr, Niederschlagswasser und Strassenreinigung.
 - **Beleg.** Nachweis direkter oder indirekter Kosten innerhalb genau einer Kostenart. Die technische Identifikation entsteht bei der Anlage und bleibt. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt. Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter. Aussteller und Leistungszeitraum sind Platzhalter.
 
 **Wertobjekte**
@@ -216,10 +216,11 @@ Bekannte Kostenarten:
 - BetriebsstromHzVH — Betriebsstrom Heizung VH. Ergibt sich aus 3% der Brennstoffkosten für das Vorderhaus
 - Müllabfuhr — Müllabfuhr/ Müllbeseitigung
 - Niederschlagswasser — Niederschlagswasser
+- Strassenreinigung — Strassenreinigung
 
 Die Kostenart für direkte Belege und weitere Kostenarten werden bei Bedarf ergänzt.
 
-Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; für Niederschlagswasser und Müllabfuhr nur Wohnfläche. Weitere konkrete Paare sind noch nicht festgelegt.
+Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; für Niederschlagswasser, Müllabfuhr und Strassenreinigung nur Wohnfläche. Seed: alle Mietverträge haben die Umlagen Müllabfuhr → Wohnfläche und Strassenreinigung → Wohnfläche. Weitere konkrete Paare sind noch nicht festgelegt.
 
 ## Kosten
 
@@ -254,10 +255,11 @@ Geprüfte Punkte:
 - Aktive Mietverträge mit Umlage Allgemeinstrom verwenden dafür nur Wohnfläche oder Personen
 - Aktive Mietverträge mit Umlage Niederschlagswasser verwenden dafür nur Wohnfläche
 - Aktive Mietverträge mit Umlage Müllabfuhr verwenden dafür nur Wohnfläche
+- Aktive Mietverträge mit Umlage Strassenreinigung verwenden dafür nur Wohnfläche
 
 ## Offen
 
-- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen; Niederschlagswasser und Müllabfuhr: nur Wohnfläche)
+- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen; Niederschlagswasser, Müllabfuhr und Strassenreinigung: nur Wohnfläche)
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
 - Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung

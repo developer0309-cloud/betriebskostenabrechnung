@@ -26,8 +26,10 @@ public class AbrechnungspruefungService {
     static final String CODE_ALLGEMEINSTROM_SCHLUESSEL = "ALLGEMEINSTROM_SCHLUESSEL";
     static final String CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL = "NIEDERSCHLAGSWASSER_SCHLUESSEL";
     static final String CODE_MUELLABFUHR_SCHLUESSEL = "MUELLABFUHR_SCHLUESSEL";
+    static final String CODE_STRASSENREINIGUNG_SCHLUESSEL = "STRASSENREINIGUNG_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
     static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
+    static final String KOSTENART_STRASSENREINIGUNG = "Strassenreinigung";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -135,6 +137,17 @@ public class AbrechnungspruefungService {
                 muellabfuhrSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeMuellabfuhr)));
+
+        List<String> unzulaessigeStrassenreinigung =
+                strassenreinigungMitFalschemSchluessel(vertraegeImJahr);
+        boolean strassenreinigungSchluesselOk = unzulaessigeStrassenreinigung.isEmpty();
+        punkte.add(punkt(
+                CODE_STRASSENREINIGUNG_SCHLUESSEL,
+                "Strassenreinigung-Umlagen nur Wohnfläche",
+                strassenreinigungSchluesselOk,
+                strassenreinigungSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeStrassenreinigung)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -329,6 +342,24 @@ public class AbrechnungspruefungService {
         return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
                 .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
                 .filter(zeile -> KOSTENART_MUELLABFUHR.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Strassenreinigung ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne Strassenreinigung-Umlage gelten als ok.
+     */
+    static List<String> strassenreinigungMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> KOSTENART_STRASSENREINIGUNG.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()

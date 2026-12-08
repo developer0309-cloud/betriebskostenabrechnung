@@ -395,6 +395,17 @@ class MuellabfuhrBerechnungTest {
         niederschlagBeleg.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
         niederschlagBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         niederschlagBeleg.persist();
+        MietvertragKostenartZuordnung strasse = new MietvertragKostenartZuordnung();
+        strasse.mietvertrag = vertrag;
+        strasse.kostenart = Kostenart.findById(StrassenreinigungBerechnung.KOSTENART_NAME);
+        strasse.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        strasse.persist();
+        Beleg strasseBeleg = new Beleg();
+        strasseBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        strasseBeleg.betrag = new BigDecimal("8.00");
+        strasseBeleg.kostenart = Kostenart.findById(StrassenreinigungBerechnung.KOSTENART_NAME);
+        strasseBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        strasseBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -407,6 +418,7 @@ class MuellabfuhrBerechnungTest {
         assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Strassenreinigung-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
