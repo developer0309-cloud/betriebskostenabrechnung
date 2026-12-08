@@ -44,7 +44,6 @@ class AbrechnungErstellenServiceTest {
         assertTrue(protokoll.contains("Abrechnung erstellen für Kalenderjahr 2025"));
         assertTrue(protokoll.contains("aktive Mietverträge im Abrechnungsjahrzeitraum"));
         assertTrue(protokoll.contains("Stub-Kostenartenlauf"));
-        assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Stub: Abrechnung erfolgreich erstellt."));
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
         assertTrue(new String(pdf, StandardCharsets.US_ASCII).startsWith("%PDF-"));

@@ -143,8 +143,8 @@ class AllgemeinstromBerechnungTest {
 
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        // Volljahr: zeitgewichtet entspricht der Flächensumme
-        BigDecimal gesamt = zeitgewichtet(flaecheA, 365, 365).add(zeitgewichtet(flaecheB, 365, 365));
+        // Gesamt = Liegenschaftsfläche LFl, nicht Summe der MV-Wohnflächen
+        BigDecimal gesamt = liegenschaftsflaeche();
         BigDecimal betrag = new BigDecimal("129.90");
         BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
         BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
@@ -163,6 +163,31 @@ class AllgemeinstromBerechnungTest {
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
         assertTrue(text.contains(
                 "vorläufige Gesamtsumme Allgemeinstrom: " + summe.toPlainString() + " EUR"));
+
+        BigDecimal faktor = betrag.divide(summe, AllgemeinstromBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        assertTrue(text.contains("Korrekturfaktor Allgemeinstrom: " + faktor.toPlainString()));
+        assertTrue(text.contains(
+                "MV VH-EG-9701 — vorläufiger Kostenanteil: "
+                        + anteilA.toPlainString()
+                        + ", Korrekturfaktor: "
+                        + faktor.toPlainString()
+                        + ", finaler Kostenanteil: "
+                        + finalA.toPlainString()));
+        assertTrue(text.contains(
+                "MV VH-1.OG-9702 — vorläufiger Kostenanteil: "
+                        + anteilB.toPlainString()
+                        + ", Korrekturfaktor: "
+                        + faktor.toPlainString()
+                        + ", finaler Kostenanteil: "
+                        + finalB.toPlainString()));
+        assertTrue(text.contains(
+                "finale Gesamtsumme Allgemeinstrom: "
+                        + finalA.add(finalB).toPlainString()
+                        + " EUR"));
     }
 
     @Test
@@ -187,10 +212,10 @@ class AllgemeinstromBerechnungTest {
 
         int dauerA = Abrechnungsdauer.aus(vertragA, Abrechnungsjahrzeitraum.aus(2025)).tage();
         assertEquals(181, dauerA);
-        // Gesamt = 45.75*(181/365) + 84.15*(365/365), nicht Summe der Wohnflächen
+        // Gesamt = LFl (Liegenschaft), nicht zeitgewichtete Summe der MV
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        BigDecimal gesamt = zeitgewichtet(flaecheA, dauerA, 365).add(zeitgewichtet(flaecheB, 365, 365));
+        BigDecimal gesamt = liegenschaftsflaeche();
         BigDecimal anteilA = erwartet(new BigDecimal("129.90"), flaecheA, dauerA, gesamt, 365);
         BigDecimal anteilB = erwartet(new BigDecimal("129.90"), flaecheB, 365, gesamt, 365);
 
@@ -198,11 +223,24 @@ class AllgemeinstromBerechnungTest {
         assertTrue(text.contains("individuelle Bezugsgröße: 45.75"));
         assertTrue(text.contains("Abrechnungsdauer: 181"));
         assertTrue(text.contains("Gesamtbezugsgröße: " + gesamt.toPlainString()));
+        BigDecimal summe = anteilA.add(anteilB);
+        BigDecimal faktor = new BigDecimal("129.90")
+                .divide(summe, AllgemeinstromBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
         assertTrue(text.contains(
-                "vorläufige Gesamtsumme Allgemeinstrom: "
-                        + anteilA.add(anteilB).toPlainString()
+                "vorläufige Gesamtsumme Allgemeinstrom: " + summe.toPlainString() + " EUR"));
+        assertTrue(text.contains("Korrekturfaktor Allgemeinstrom: " + faktor.toPlainString()));
+        assertTrue(text.contains("finaler Kostenanteil: " + finalA.toPlainString()));
+        assertTrue(text.contains("finaler Kostenanteil: " + finalB.toPlainString()));
+        assertTrue(text.contains(
+                "finale Gesamtsumme Allgemeinstrom: "
+                        + finalA.add(finalB).toPlainString()
                         + " EUR"));
     }
 
@@ -234,6 +272,14 @@ class AllgemeinstromBerechnungTest {
         BigDecimal anteilA = erwartet(new BigDecimal("100.00"), new BigDecimal("2"), dauerA, gesamt, 365);
         BigDecimal anteilB = erwartet(new BigDecimal("100.00"), new BigDecimal("1"), 365, gesamt, 365);
 
+        BigDecimal summe = anteilA.add(anteilB);
+        BigDecimal faktor = new BigDecimal("100.00")
+                .divide(summe, AllgemeinstromBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(
+                AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+
         assertTrue(text.contains("Umlagenschlüssel: Personen"));
         assertTrue(text.contains("individuelle Bezugsgröße: 2"));
         assertTrue(text.contains("Abrechnungsdauer: 181"));
@@ -241,9 +287,87 @@ class AllgemeinstromBerechnungTest {
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
         assertTrue(text.contains(
-                "vorläufige Gesamtsumme Allgemeinstrom: "
-                        + anteilA.add(anteilB).toPlainString()
+                "vorläufige Gesamtsumme Allgemeinstrom: " + summe.toPlainString() + " EUR"));
+        assertTrue(text.contains("Korrekturfaktor Allgemeinstrom: " + faktor.toPlainString()));
+        assertTrue(text.contains("finaler Kostenanteil: " + finalA.toPlainString()));
+        assertTrue(text.contains("finaler Kostenanteil: " + finalB.toPlainString()));
+        assertTrue(text.contains(
+                "finale Gesamtsumme Allgemeinstrom: "
+                        + finalA.add(finalB).toPlainString()
                         + " EUR"));
+    }
+
+    @Test
+    @TestTransaction
+    void belegbetragNullErgibtKorrekturfaktorEins() {
+        NatuerlichePerson person = person("Null", "Betrag");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9751", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, Kostenschluessel.WOHNFLAECHE);
+        // kein Beleg → Belegbetrag 0, vorläufige Summe 0 → Korrekturfaktor 1
+
+        Protokoll protokoll = new Protokoll();
+        berechnung.berechnen(2025, protokoll, aktiveImJahr(2025));
+        String text = protokoll.text();
+
+        assertTrue(text.contains("vorläufige Gesamtsumme Allgemeinstrom: 0"));
+        assertTrue(text.contains("Korrekturfaktor Allgemeinstrom: 1.0000000000"));
+        assertTrue(text.contains("finaler Kostenanteil: 0.00"));
+        assertTrue(text.contains("finale Gesamtsumme Allgemeinstrom: 0.00 EUR"));
+    }
+
+    @Test
+    void finalerAnteilRundetBuchhalterischHalfUpAufZweiStellen() {
+        assertEquals(2, AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA);
+        // 3. Nachkommastelle entscheidet: < 5 ab, >= 5 auf
+        assertEquals(
+                0,
+                new BigDecimal("12.344")
+                        .setScale(AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
+                        .compareTo(new BigDecimal("12.34")));
+        assertEquals(
+                0,
+                new BigDecimal("12.345")
+                        .setScale(AllgemeinstromBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
+                        .compareTo(new BigDecimal("12.35")));
+    }
+
+    @Test
+    void korrekturfaktorIstQuotientAusBelegbetragUndVorlaeufigerSumme() {
+        Protokoll protokoll = new Protokoll();
+        BigDecimal faktor = AllgemeinstromBerechnung.korrekturfaktor(
+                new BigDecimal("100.00"), new BigDecimal("99.9999999999"), 2025, protokoll);
+        assertEquals(
+                0,
+                new BigDecimal("100.00")
+                        .divide(
+                                new BigDecimal("99.9999999999"),
+                                AllgemeinstromBerechnung.ANTEIL_SKALA,
+                                RoundingMode.HALF_UP)
+                        .compareTo(faktor));
+    }
+
+    @Test
+    void korrekturfaktorBeiNullDurchNullIstEins() {
+        Protokoll protokoll = new Protokoll();
+        assertEquals(
+                0,
+                BigDecimal.ONE
+                        .setScale(AllgemeinstromBerechnung.ANTEIL_SKALA)
+                        .compareTo(AllgemeinstromBerechnung.korrekturfaktor(
+                                BigDecimal.ZERO, BigDecimal.ZERO, 2025, protokoll)));
+    }
+
+    @Test
+    void korrekturfaktorBeiSummeNullUndPositivemBetragWirft() {
+        Protokoll protokoll = new Protokoll();
+        IllegalStateException fehler = assertThrows(
+                IllegalStateException.class,
+                () -> AllgemeinstromBerechnung.korrekturfaktor(
+                        new BigDecimal("10.00"), BigDecimal.ZERO, 2025, protokoll));
+        assertTrue(fehler.getMessage().contains("vorläufige Gesamtsumme Allgemeinstrom 0"));
+        assertTrue(protokoll.text().contains("Division durch null"));
     }
 
     @Test
@@ -265,7 +389,7 @@ class AllgemeinstromBerechnungTest {
         berechnung.berechnen(2025, protokoll, aktiveImJahr(2025));
         String text = protokoll.text();
 
-        BigDecimal wohnflaecheGesamt = zeitgewichtet(new BigDecimal("45.75"), 365, 365);
+        BigDecimal wohnflaecheGesamt = liegenschaftsflaeche();
         BigDecimal personenGesamt = zeitgewichtet(new BigDecimal("1"), 365, 365);
 
         assertTrue(text.contains("MV VH-EG-9721"));
@@ -325,13 +449,30 @@ class AllgemeinstromBerechnungTest {
                 "VH-EG-9741", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, Kostenschluessel.WOHNFLAECHE);
         beleg(2025, "20.00");
+        // Einstieg ruft auch Niederschlagswasser auf — beide Kostenarten brauchen Umlage + Beleg
+        MietvertragKostenartZuordnung niederschlag = new MietvertragKostenartZuordnung();
+        niederschlag.mietvertrag = vertrag;
+        niederschlag.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
+        niederschlag.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        niederschlag.persist();
+        Beleg niederschlagBeleg = new Beleg();
+        niederschlagBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        niederschlagBeleg.betrag = new BigDecimal("15.00");
+        niederschlagBeleg.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
+        niederschlagBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        niederschlagBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
         String protokoll = AbrechnungErstellenService.textAusBase64(ergebnis.protokolldatei());
         assertTrue(protokoll.contains("vorläufiger Kostenanteil:"));
         assertTrue(protokoll.contains("vorläufige Gesamtsumme Allgemeinstrom:"));
+        assertTrue(protokoll.contains("Korrekturfaktor Allgemeinstrom:"));
+        assertTrue(protokoll.contains("finaler Kostenanteil:"));
+        assertTrue(protokoll.contains("finale Gesamtsumme Allgemeinstrom:"));
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("vorläufige Gesamtsumme Niederschlagswasser:"));
+        assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
@@ -353,7 +494,7 @@ class AllgemeinstromBerechnungTest {
                         RoundingMode.HALF_UP);
     }
 
-    /** Individuelle Bezugsgröße × Abrechnungsdauer / Abrechnungsjahrdauer (Gesamtbezugsgröße). */
+    /** Individuelle Bezugsgröße × Abrechnungsdauer / Abrechnungsjahrdauer (Personen-Gesamtbezugsgröße). */
     private static BigDecimal zeitgewichtet(
             BigDecimal individuelle, int abrechnungsdauer, int jahresdauer) {
         return individuelle
@@ -362,6 +503,12 @@ class AllgemeinstromBerechnungTest {
                         BigDecimal.valueOf(jahresdauer),
                         AllgemeinstromBerechnung.ANTEIL_SKALA,
                         RoundingMode.HALF_UP);
+    }
+
+    /** Gesamtbezugsgröße Wohnfläche = Konstante LFl. */
+    private static BigDecimal liegenschaftsflaeche() {
+        Konstante lfl = Konstante.findById(AllgemeinstromBerechnung.KONSTANTE_LIEGENSCHAFTSFLAECHE);
+        return lfl.wert;
     }
 
     private static NatuerlichePerson person(String vorname, String nachname) {

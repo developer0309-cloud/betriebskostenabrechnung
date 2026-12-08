@@ -24,6 +24,8 @@ public class AbrechnungspruefungService {
     static final String CODE_EINHEITEN_STAMMDATEN = "EINHEITEN_STAMMDATEN";
     static final String CODE_BELEGE_GUELTIG = "BELEGE_GUELTIG";
     static final String CODE_ALLGEMEINSTROM_SCHLUESSEL = "ALLGEMEINSTROM_SCHLUESSEL";
+    static final String CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL = "NIEDERSCHLAGSWASSER_SCHLUESSEL";
+    static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -110,6 +112,17 @@ public class AbrechnungspruefungService {
                 allgemeinstromSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeAllgemeinstrom)));
+
+        List<String> unzulaessigeNiederschlagswasser =
+                niederschlagswasserMitFalschemSchluessel(vertraegeImJahr);
+        boolean niederschlagswasserSchluesselOk = unzulaessigeNiederschlagswasser.isEmpty();
+        punkte.add(punkt(
+                CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL,
+                "Niederschlagswasser-Umlagen nur Wohnfläche",
+                niederschlagswasserSchluesselOk,
+                niederschlagswasserSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeNiederschlagswasser)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -269,6 +282,24 @@ public class AbrechnungspruefungService {
                 .filter(zeile -> AllgemeinstromBerechnung.KOSTENART_NAME.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE
                         && zeile.kostenschluessel != Kostenschluessel.PERSONEN)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Niederschlagswasser ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne Niederschlagswasser-Umlage gelten als ok.
+     */
+    static List<String> niederschlagswasserMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> KOSTENART_NIEDERSCHLAGSWASSER.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()
                 .toList();

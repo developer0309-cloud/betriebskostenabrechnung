@@ -36,10 +36,16 @@ public class AbrechnungErstellenService {
     @Inject
     AllgemeinstromBerechnung allgemeinstromBerechnung;
 
+    @Inject
+    NiederschlagswasserBerechnung niederschlagswasserBerechnung;
+
     public Ergebnis erstellen(int jahr) {
-        return erstellen(
-                jahr,
-                (protokoll, aktive) -> allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive));
+        return erstellen(jahr, (protokoll, aktive) -> {
+            allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Allgemeinstrom-Berechnung abgeschlossen.");
+            niederschlagswasserBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Niederschlagswasser-Berechnung abgeschlossen.");
+        });
     }
 
     /** Package-sichtbar für Tests des Fehlerpfads. */
@@ -52,7 +58,6 @@ public class AbrechnungErstellenService {
                     "Kalenderjahr %d — %d aktive Mietverträge im Abrechnungsjahrzeitraum",
                     jahr, aktive.size());
             kostenartenSchritt.accept(protokoll, aktive);
-            protokoll.zeile("Allgemeinstrom-Berechnung abgeschlossen.");
             protokoll.zeile("Stub: Abrechnung erfolgreich erstellt.");
             return Ergebnis.ok(protokoll.text());
         } catch (RuntimeException ex) {
