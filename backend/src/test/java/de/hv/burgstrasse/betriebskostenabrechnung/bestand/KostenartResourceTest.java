@@ -19,7 +19,7 @@ class KostenartResourceTest {
                 .get("/api/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(8))
+                .body("", hasSize(9))
                 .body("[0].name", equalTo("Allgemeinstrom"))
                 .body("[0].beschreibung", equalTo(
                         "Allgemeinstrom abzgl. Betriebsstromkosten Heizung VH und abzgl. Betriebsstromkosten Heizung HH"))
@@ -29,16 +29,18 @@ class KostenartResourceTest {
                 .body("[2].name", equalTo("BetriebsstromHzVH"))
                 .body("[2].beschreibung", equalTo(
                         "Betriebsstrom Heizung VH. Ergibt sich aus 3% der Brennstoffkosten für das Vorderhaus"))
-                .body("[3].name", equalTo("Grundsteuer"))
-                .body("[3].beschreibung", equalTo("Grundsteuer"))
-                .body("[4].name", equalTo("Müllabfuhr"))
-                .body("[4].beschreibung", equalTo("Müllabfuhr/ Müllbeseitigung"))
-                .body("[5].name", equalTo("Niederschlagswasser"))
-                .body("[5].beschreibung", equalTo("Niederschlagswasser"))
-                .body("[6].name", equalTo("Strassenreinigung"))
-                .body("[6].beschreibung", equalTo("Strassenreinigung"))
-                .body("[7].name", equalTo("Versicherungen"))
-                .body("[7].beschreibung", equalTo("Gebäudeversicherung/ Glasversicherung"));
+                .body("[3].name", equalTo("Gebäudereinigung"))
+                .body("[3].beschreibung", equalTo("Gebäudereinigung"))
+                .body("[4].name", equalTo("Grundsteuer"))
+                .body("[4].beschreibung", equalTo("Grundsteuer"))
+                .body("[5].name", equalTo("Müllabfuhr"))
+                .body("[5].beschreibung", equalTo("Müllabfuhr/ Müllbeseitigung"))
+                .body("[6].name", equalTo("Niederschlagswasser"))
+                .body("[6].beschreibung", equalTo("Niederschlagswasser"))
+                .body("[7].name", equalTo("Strassenreinigung"))
+                .body("[7].beschreibung", equalTo("Strassenreinigung"))
+                .body("[8].name", equalTo("Versicherungen"))
+                .body("[8].beschreibung", equalTo("Gebäudeversicherung/ Glasversicherung"));
     }
 
     private static String token() {

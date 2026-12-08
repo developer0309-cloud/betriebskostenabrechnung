@@ -8,6 +8,7 @@ import java.util.Optional;
  */
 public enum Kostenschluessel {
     WOHNFLAECHE("Wohnfläche", "Umlage nach Wohnfläche in Quadratmeter"),
+    WOHNEINHEIT("Wohneinheit", "Umlage nach Anzahl Wohneinheiten"),
     DIREKT("direkt", "Direkte Kostenzuordnung"),
     PERSONEN("Personen", "Anzahl Personen"),
     RWMHH("RWMHH", "Anzahl Rauchwarnmelder Hinterhaus"),

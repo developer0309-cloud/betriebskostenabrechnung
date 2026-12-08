@@ -29,11 +29,13 @@ public class AbrechnungspruefungService {
     static final String CODE_STRASSENREINIGUNG_SCHLUESSEL = "STRASSENREINIGUNG_SCHLUESSEL";
     static final String CODE_GRUNDSTEUER_SCHLUESSEL = "GRUNDSTEUER_SCHLUESSEL";
     static final String CODE_VERSICHERUNGEN_SCHLUESSEL = "VERSICHERUNGEN_SCHLUESSEL";
+    static final String CODE_GEBAEUDEREINIGUNG_SCHLUESSEL = "GEBAEUDEREINIGUNG_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
     static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
     static final String KOSTENART_STRASSENREINIGUNG = "Strassenreinigung";
     static final String KOSTENART_GRUNDSTEUER = "Grundsteuer";
     static final String KOSTENART_VERSICHERUNGEN = "Versicherungen";
+    static final String KOSTENART_GEBAEUDEREINIGUNG = "Gebäudereinigung";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -172,6 +174,17 @@ public class AbrechnungspruefungService {
                 versicherungenSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeVersicherungen)));
+
+        List<String> unzulaessigeGebaeudereinigung =
+                gebaeudereinigungMitFalschemSchluessel(vertraegeImJahr);
+        boolean gebaeudereinigungSchluesselOk = unzulaessigeGebaeudereinigung.isEmpty();
+        punkte.add(punkt(
+                CODE_GEBAEUDEREINIGUNG_SCHLUESSEL,
+                "Gebäudereinigung-Umlagen nur Wohneinheit oder Wohnfläche",
+                gebaeudereinigungSchluesselOk,
+                gebaeudereinigungSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeGebaeudereinigung)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -421,6 +434,25 @@ public class AbrechnungspruefungService {
                 .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
                 .filter(zeile -> KOSTENART_VERSICHERUNGEN.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Gebäudereinigung sind nur Wohneinheit und Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne Gebäudereinigung-Umlage gelten als ok.
+     */
+    static List<String> gebaeudereinigungMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> KOSTENART_GEBAEUDEREINIGUNG.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNEINHEIT
+                        && zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()
                 .toList();

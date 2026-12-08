@@ -428,6 +428,17 @@ class VersicherungenBerechnungTest {
         grundsteuerBeleg.kostenart = Kostenart.findById(GrundsteuerBerechnung.KOSTENART_NAME);
         grundsteuerBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         grundsteuerBeleg.persist();
+        MietvertragKostenartZuordnung gebaeudereinigung = new MietvertragKostenartZuordnung();
+        gebaeudereinigung.mietvertrag = vertrag;
+        gebaeudereinigung.kostenart = Kostenart.findById(GebaeudereinigungBerechnung.KOSTENART_NAME);
+        gebaeudereinigung.kostenschluessel = Kostenschluessel.WOHNEINHEIT;
+        gebaeudereinigung.persist();
+        Beleg gebaeudereinigungBeleg = new Beleg();
+        gebaeudereinigungBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        gebaeudereinigungBeleg.betrag = new BigDecimal("6.00");
+        gebaeudereinigungBeleg.kostenart = Kostenart.findById(GebaeudereinigungBerechnung.KOSTENART_NAME);
+        gebaeudereinigungBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        gebaeudereinigungBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -438,6 +449,7 @@ class VersicherungenBerechnungTest {
         assertTrue(protokoll.contains("finaler Kostenanteil:"));
         assertTrue(protokoll.contains("finale Gesamtsumme Versicherungen:"));
         assertTrue(protokoll.contains("Versicherungen-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Gebäudereinigung-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));

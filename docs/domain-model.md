@@ -21,9 +21,9 @@ Ein Kontext. Bestand und die jährliche Verteilung der Betriebskosten gehören z
 | Mietvertrag | Regelt die Beziehung genau einer Mieteinheit und genau eines Mieters. Die Identifikation lautet `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>`. Hat tagesbasierten Vertragsbeginn und tagesbasiertes Vertragsende. Enthält die Zuordnung von Kostenart zu Kostenschlüssel |
 | Betriebskostenvorauszahlung | Geleistete Vorauszahlung eines Mieters. Hat ein Abrechnungsjahr und einen Betrag in EUR und ist genau einem Mieter zugeordnet |
 | Verteilung | Verteilung der Betriebskosten genau einer Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Darin liegen Kostenarten und Belege. Eine festgestellte Verteilung bleibt unverändert |
-| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen |
+| Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen |
 | Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Abrechnungsjahr, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart und das Kennzeichen direkt oder indirekt. Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter |
-| Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, direkt mit „Direkte Kostenzuordnung“, Personen mit „Anzahl Personen“, RWMHH mit „Anzahl Rauchwarnmelder Hinterhaus“ und RWMVH mit „Anzahl Rauchwarnmelder Vorderhaus“ |
+| Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, Wohneinheit mit „Umlage nach Anzahl Wohneinheiten“, direkt mit „Direkte Kostenzuordnung“, Personen mit „Anzahl Personen“, RWMHH mit „Anzahl Rauchwarnmelder Hinterhaus“ und RWMVH mit „Anzahl Rauchwarnmelder Vorderhaus“ |
 | Konstante | Katalogwert mit Kürzel, Beschreibung und Wert. Bekannt: LFl (Liegenschaftsfläche, 554,30), MietFlHH (Mietfläche Hinterhaus, 174,85), MietFlVH (Mietfläche Vorderhaus, 379,45), RWMHH (Rauchwarnmelder Hinterhaus, 8), RWMVH (Rauchwarnmelder Vorderhaus, 13), WohnFlHH (Wohnfläche Hinterhaus = HH ohne Lager, 128,73), WohnFlVH (Wohnfläche Vorderhaus, 379,45) |
 
 Der Kontext erfasst die umlagefähigen Betriebskosten und ihre Verteilung. Der Volltext des Mietvertrags und der Zahlungsverkehr bleiben außerhalb. Hier zählen Identifikation, Vertragszeit, Betriebskostenvorauszahlungen der Mieter, die Zuordnung von Kostenart zu Kostenschlüssel, Kostenanteile und der Saldo.
@@ -173,15 +173,15 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 **Entitäten**
 
 - **Verteilung.** Verweist auf genau eine Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Status ist `Entwurf` oder `festgestellt`. Hat eine Fassung.
-- **Kostenart.** Kostengruppe mit Name und Beschreibung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Bekannt sind Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung und Versicherungen.
+- **Kostenart.** Kostengruppe mit Name und Beschreibung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Bekannt sind Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung und Versicherungen.
 - **Beleg.** Nachweis direkter oder indirekter Kosten innerhalb genau einer Kostenart. Die technische Identifikation entsteht bei der Anlage und bleibt. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt. Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter. Aussteller und Leistungszeitraum sind Platzhalter.
 
 **Wertobjekte**
 
 - **Beteiligungszeitraum.** Schnittmenge aus der Vertragszeit des Mietvertrags und der Verteilung.
 - **Kostenschlüssel.** Besteht aus einem Schlüsselwert und einer Beschreibung.
-- **Schlüsselwert.** Kennung eines Kostenschlüssels, eindeutig unter allen Kostenschlüsseln. Bekannt sind Wohnfläche, direkt, Personen, RWMHH und RWMVH.
-- **Beschreibung.** Text zum Schlüsselwert. Zur Wohnfläche lautet sie „Umlage nach Wohnfläche in Quadratmeter“, zu direkt „Direkte Kostenzuordnung“, zu Personen „Anzahl Personen“, zu RWMHH „Anzahl Rauchwarnmelder Hinterhaus“ und zu RWMVH „Anzahl Rauchwarnmelder Vorderhaus“.
+- **Schlüsselwert.** Kennung eines Kostenschlüssels, eindeutig unter allen Kostenschlüsseln. Bekannt sind Wohnfläche, Wohneinheit, direkt, Personen, RWMHH und RWMVH.
+- **Beschreibung.** Text zum Schlüsselwert. Zur Wohnfläche lautet sie „Umlage nach Wohnfläche in Quadratmeter“, zu Wohneinheit „Umlage nach Anzahl Wohneinheiten“, zu direkt „Direkte Kostenzuordnung“, zu Personen „Anzahl Personen“, zu RWMHH „Anzahl Rauchwarnmelder Hinterhaus“ und zu RWMVH „Anzahl Rauchwarnmelder Vorderhaus“.
 - **Kostenanteil.** Geldbetrag des Mietvertrags an einer Kostenart.
 - **Saldo.** Kostenanteil minus angerechnete Betriebskostenvorauszahlungen des Mieters. Positiv ist eine Nachzahlung des Mieters, negativ ein Guthaben des Mieters. Gilt für den einen Mieter des Mietvertrags, gemeinsam für seine natürlichen Personen.
 - **Eigentümeranteil.** Anteil aus Leerstand und aus nicht umlagefähigen Belegteilen. Er bleibt beim Eigentümer.
@@ -191,6 +191,7 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 - Das Ende der Verteilung liegt zwölf Monate nach dem Beginn. Verteilungen derselben Liegenschaft überlappen sich nicht.
 - Jeder Kostenschlüssel hat genau einen Schlüsselwert und genau eine Beschreibung. Die Schlüsselwerte sind disjunkt.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert Wohnfläche und der Beschreibung „Umlage nach Wohnfläche in Quadratmeter“.
+- Es gibt den Kostenschlüssel mit dem Schlüsselwert Wohneinheit und der Beschreibung „Umlage nach Anzahl Wohneinheiten“.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert direkt und der Beschreibung „Direkte Kostenzuordnung“.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert Personen und der Beschreibung „Anzahl Personen“.
 - Es gibt den Kostenschlüssel mit dem Schlüsselwert RWMHH und der Beschreibung „Anzahl Rauchwarnmelder Hinterhaus“.
@@ -214,6 +215,7 @@ Bekannte Kostenarten:
 - Allgemeinstrom — Allgemeinstrom abzgl. Betriebsstromkosten Heizung VH und abzgl. Betriebsstromkosten Heizung HH
 - BetriebsstromHzHH — Betriebsstrom Heizung HH. Ergibt sich aus 3% der Brennstoffkosten für das Hinterhaus
 - BetriebsstromHzVH — Betriebsstrom Heizung VH. Ergibt sich aus 3% der Brennstoffkosten für das Vorderhaus
+- Gebäudereinigung — Gebäudereinigung
 - Grundsteuer — Grundsteuer
 - Müllabfuhr — Müllabfuhr/ Müllbeseitigung
 - Niederschlagswasser — Niederschlagswasser
@@ -222,7 +224,7 @@ Bekannte Kostenarten:
 
 Die Kostenart für direkte Belege und weitere Kostenarten werden bei Bedarf ergänzt.
 
-Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; für Niederschlagswasser, Müllabfuhr, Strassenreinigung, Grundsteuer und Versicherungen nur Wohnfläche. Seed: alle Mietverträge haben die Umlagen Müllabfuhr → Wohnfläche, Strassenreinigung → Wohnfläche, Grundsteuer → Wohnfläche und Versicherungen → Wohnfläche. Weitere konkrete Paare sind noch nicht festgelegt.
+Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Eigentümer am Mietvertrag. Für Allgemeinstrom sind nur Wohnfläche und Personen erlaubt; für Niederschlagswasser, Müllabfuhr, Strassenreinigung, Grundsteuer und Versicherungen nur Wohnfläche; für Gebäudereinigung nur Wohneinheit oder Wohnfläche. Seed: alle Mietverträge haben die Umlagen Müllabfuhr → Wohnfläche, Strassenreinigung → Wohnfläche, Grundsteuer → Wohnfläche, Versicherungen → Wohnfläche und Gebäudereinigung → Wohneinheit. Weitere konkrete Paare sind noch nicht festgelegt. Gebäudereinigung nach Wohnfläche umgelegt wie Niederschlagswasser (qm/LFl, zeitgewichtet); nach Wohneinheit zählt jeder betroffene Vertrag als 1, Gesamtbezugsgröße ist die Summe der nach Nutzungsdauer gewichteten Verträge.
 
 ## Kosten
 
@@ -260,10 +262,11 @@ Geprüfte Punkte:
 - Aktive Mietverträge mit Umlage Strassenreinigung verwenden dafür nur Wohnfläche
 - Aktive Mietverträge mit Umlage Grundsteuer verwenden dafür nur Wohnfläche
 - Aktive Mietverträge mit Umlage Versicherungen verwenden dafür nur Wohnfläche
+- Aktive Mietverträge mit Umlage Gebäudereinigung verwenden dafür nur Wohneinheit oder Wohnfläche
 
 ## Offen
 
-- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen; Niederschlagswasser, Müllabfuhr, Strassenreinigung, Grundsteuer und Versicherungen: nur Wohnfläche)
+- Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen; Niederschlagswasser, Müllabfuhr, Strassenreinigung, Grundsteuer und Versicherungen: nur Wohnfläche; Gebäudereinigung: nur Wohneinheit oder Wohnfläche)
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
 - Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung
