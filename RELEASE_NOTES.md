@@ -10,7 +10,7 @@ Versionierung nach SemVer.
 
 ## 0.4.0
 
-- Katalog Konstanten (Kürzel, Beschreibung, Wert): LFl, MietFlHH, MietFlVH, WohnFlHH, WohnFlVH, RWMHH, RWMVH. Seed aus Bestand (Flyway V15–V19). Read-only-Liste unter Katalog.
+- Katalog Konstanten (Kürzel, Beschreibung, Wert): LFl, MFl, WFl. Seed aus Bestand (Flyway V15, bereinigt V31, MFl/WFl in V32). Umlagen Grundsteuer/Müllabfuhr/Niederschlagswasser/Strassenreinigung/Versicherungen → Mietfläche (V33); Gebäudereinigung kurzzeitig Mietfläche (V34), wieder Wohneinheit (V35). Read-only-Liste unter Katalog.
 - Navigation gruppiert (Einheiten, Bestand, Kosten, Katalog) mit responsiver Sidebar; Menubar-Kontrast bei aktivem Untermenü.
 
 ## 0.3.0

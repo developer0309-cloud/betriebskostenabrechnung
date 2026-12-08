@@ -128,7 +128,7 @@ public class AbrechnungspruefungService {
         boolean niederschlagswasserSchluesselOk = unzulaessigeNiederschlagswasser.isEmpty();
         punkte.add(punkt(
                 CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL,
-                "Niederschlagswasser-Umlagen nur Wohnfläche",
+                "Niederschlagswasser-Umlagen nur Mietfläche",
                 niederschlagswasserSchluesselOk,
                 niederschlagswasserSchluesselOk
                         ? null
@@ -138,7 +138,7 @@ public class AbrechnungspruefungService {
         boolean muellabfuhrSchluesselOk = unzulaessigeMuellabfuhr.isEmpty();
         punkte.add(punkt(
                 CODE_MUELLABFUHR_SCHLUESSEL,
-                "Müllabfuhr-Umlagen nur Wohnfläche",
+                "Müllabfuhr-Umlagen nur Mietfläche",
                 muellabfuhrSchluesselOk,
                 muellabfuhrSchluesselOk
                         ? null
@@ -149,7 +149,7 @@ public class AbrechnungspruefungService {
         boolean strassenreinigungSchluesselOk = unzulaessigeStrassenreinigung.isEmpty();
         punkte.add(punkt(
                 CODE_STRASSENREINIGUNG_SCHLUESSEL,
-                "Strassenreinigung-Umlagen nur Wohnfläche",
+                "Strassenreinigung-Umlagen nur Mietfläche",
                 strassenreinigungSchluesselOk,
                 strassenreinigungSchluesselOk
                         ? null
@@ -159,7 +159,7 @@ public class AbrechnungspruefungService {
         boolean grundsteuerSchluesselOk = unzulaessigeGrundsteuer.isEmpty();
         punkte.add(punkt(
                 CODE_GRUNDSTEUER_SCHLUESSEL,
-                "Grundsteuer-Umlagen nur Wohnfläche",
+                "Grundsteuer-Umlagen nur Mietfläche",
                 grundsteuerSchluesselOk,
                 grundsteuerSchluesselOk
                         ? null
@@ -169,7 +169,7 @@ public class AbrechnungspruefungService {
         boolean versicherungenSchluesselOk = unzulaessigeVersicherungen.isEmpty();
         punkte.add(punkt(
                 CODE_VERSICHERUNGEN_SCHLUESSEL,
-                "Versicherungen-Umlagen nur Wohnfläche",
+                "Versicherungen-Umlagen nur Mietfläche",
                 versicherungenSchluesselOk,
                 versicherungenSchluesselOk
                         ? null
@@ -350,93 +350,43 @@ public class AbrechnungspruefungService {
     }
 
     /**
-     * Für aktive Verträge mit Umlage Niederschlagswasser ist nur Wohnfläche erlaubt.
+     * Für aktive Verträge mit Umlage Niederschlagswasser ist nur Mietfläche erlaubt.
      * Andere Umlagen bleiben unberührt; Verträge ohne Niederschlagswasser-Umlage gelten als ok.
      */
     static List<String> niederschlagswasserMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        if (vertraegeImJahr.isEmpty()) {
-            return List.of();
-        }
-        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
-        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
-                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
-                .filter(zeile -> KOSTENART_NIEDERSCHLAGSWASSER.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
-                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
-                .sorted()
-                .toList();
+        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_NIEDERSCHLAGSWASSER);
     }
 
     /**
-     * Für aktive Verträge mit Umlage Müllabfuhr ist nur Wohnfläche erlaubt.
+     * Für aktive Verträge mit Umlage Müllabfuhr ist nur Mietfläche erlaubt.
      * Andere Umlagen bleiben unberührt; Verträge ohne Müllabfuhr-Umlage gelten als ok.
      */
     static List<String> muellabfuhrMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        if (vertraegeImJahr.isEmpty()) {
-            return List.of();
-        }
-        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
-        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
-                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
-                .filter(zeile -> KOSTENART_MUELLABFUHR.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
-                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
-                .sorted()
-                .toList();
+        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_MUELLABFUHR);
     }
 
     /**
-     * Für aktive Verträge mit Umlage Strassenreinigung ist nur Wohnfläche erlaubt.
+     * Für aktive Verträge mit Umlage Strassenreinigung ist nur Mietfläche erlaubt.
      * Andere Umlagen bleiben unberührt; Verträge ohne Strassenreinigung-Umlage gelten als ok.
      */
     static List<String> strassenreinigungMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        if (vertraegeImJahr.isEmpty()) {
-            return List.of();
-        }
-        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
-        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
-                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
-                .filter(zeile -> KOSTENART_STRASSENREINIGUNG.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
-                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
-                .sorted()
-                .toList();
+        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_STRASSENREINIGUNG);
     }
 
     /**
-     * Für aktive Verträge mit Umlage Grundsteuer ist nur Wohnfläche erlaubt.
+     * Für aktive Verträge mit Umlage Grundsteuer ist nur Mietfläche erlaubt.
      * Andere Umlagen bleiben unberührt; Verträge ohne Grundsteuer-Umlage gelten als ok.
      */
     static List<String> grundsteuerMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        if (vertraegeImJahr.isEmpty()) {
-            return List.of();
-        }
-        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
-        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
-                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
-                .filter(zeile -> KOSTENART_GRUNDSTEUER.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
-                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
-                .sorted()
-                .toList();
+        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_GRUNDSTEUER);
     }
 
     /**
-     * Für aktive Verträge mit Umlage Versicherungen ist nur Wohnfläche erlaubt.
+     * Für aktive Verträge mit Umlage Versicherungen ist nur Mietfläche erlaubt.
      * Andere Umlagen bleiben unberührt; Verträge ohne Versicherungen-Umlage gelten als ok.
      */
     static List<String> versicherungenMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        if (vertraegeImJahr.isEmpty()) {
-            return List.of();
-        }
-        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
-        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
-                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
-                .filter(zeile -> KOSTENART_VERSICHERUNGEN.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
-                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
-                .sorted()
-                .toList();
+        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_VERSICHERUNGEN);
     }
 
     /**
@@ -453,6 +403,22 @@ public class AbrechnungspruefungService {
                 .filter(zeile -> KOSTENART_GEBAEUDEREINIGUNG.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNEINHEIT
                         && zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /** Nur {@link Kostenschluessel#MIETFLAECHE} ist für die genannte Kostenart erlaubt. */
+    private static List<String> umlageMitFalschemSchluessel(
+            List<Mietvertrag> vertraegeImJahr, String kostenartName) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> kostenartName.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.MIETFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()
                 .toList();

@@ -21,9 +21,10 @@ import java.util.stream.Collectors;
  * <p>Umlage: vorläufige Kostenanteile je relevantem Mietvertrag nach Wohneinheit oder Wohnfläche.
  * Relevante MV = aus der übergebenen Menge aktiver MV jene mit Umlage Kostenart
  * Gebäudereinigung (Jahr-Schnitt liegt bei der Einstiegsfunktion der Abrechnungserstellung).
- * Zulässige Schlüssel: {@link Kostenschluessel#WOHNEINHEIT} und {@link Kostenschluessel#WOHNFLAECHE}.
- * Bei Wohnfläche: analog Niederschlagswasser — individuelle Bezugsgröße = Wohnfläche der Mieteinheit,
- * Gesamtbezugsgröße = Konstante {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}, zeitgewichtet über
+ * Zulässige Schlüssel: {@link Kostenschluessel#WOHNEINHEIT}, {@link Kostenschluessel#WOHNFLAECHE}
+ * und {@link Kostenschluessel#MIETFLAECHE}.
+ * Bei Wohnfläche/Mietfläche: individuelle Bezugsgröße = Wohnfläche der Mieteinheit;
+ * Gesamtbezugsgröße Wohnfläche = WFl, Mietfläche = MFl, zeitgewichtet über
  * Abrechnungsdauer / Abrechnungsjahrdauer.
  * Bei Wohneinheit: jeder betroffene Vertrag zählt numerisch als 1, gewichtet nach Nutzungsdauer.
  * Individuelle Bezugsgröße = 1; Gesamtbezugsgröße = Summe
@@ -40,8 +41,11 @@ import java.util.stream.Collectors;
 public class GebaeudereinigungBerechnung {
     public static final String KOSTENART_NAME = "Gebäudereinigung";
 
-    /** Kürzel der Konstante Liegenschaftsfläche (Gesamtbezugsgröße bei Umlage Wohnfläche). */
-    static final String KONSTANTE_LIEGENSCHAFTSFLAECHE = "LFl";
+    /** Kürzel der Konstante Wohnfläche (Gesamtbezugsgröße bei Umlage Wohnfläche). */
+    static final String KONSTANTE_WOHNFLAECHE = FlaechenGesamtbezugsgröße.KONSTANTE_WOHNFLAECHE;
+
+    /** Kürzel der Konstante Mietfläche (Gesamtbezugsgröße bei Umlage Mietfläche). */
+    static final String KONSTANTE_MIETFLAECHE = FlaechenGesamtbezugsgröße.KONSTANTE_MIETFLAECHE;
 
     /** Rechengenauigkeit der vorläufigen Anteile und des Korrekturfaktors. */
     static final int ANTEIL_SKALA = 10;
@@ -76,14 +80,13 @@ public class GebaeudereinigungBerechnung {
                 "Kalenderjahr %d — %d relevante Mietverträge für Gebäudereinigung",
                 jahr, relevante.size());
 
-        BigDecimal summeWohnflaeche = wohnflaecheGesamtbezugsgröße();
         BigDecimal summeWohneinheiten = summeWohneinheitGesamtbezugsgröße(relevante, jahresdauer);
 
         List<BigDecimal> vorlaeufigeAnteile = new ArrayList<>(relevante.size());
         BigDecimal vorlaeufigeGesamtsumme = BigDecimal.ZERO;
         for (RelevanterVertrag eintrag : relevante) {
-            BigDecimal gesamtgroesse = eintrag.schluessel() == Kostenschluessel.WOHNFLAECHE
-                    ? summeWohnflaeche
+            BigDecimal gesamtgroesse = FlaechenGesamtbezugsgröße.istFlaechenSchluessel(eintrag.schluessel())
+                    ? FlaechenGesamtbezugsgröße.fuer(eintrag.schluessel())
                     : summeWohneinheiten;
             if (gesamtgroesse.compareTo(BigDecimal.ZERO) == 0) {
                 String meldung = "Gesamtbezugsgröße 0 für Schlüssel "
@@ -233,16 +236,17 @@ public class GebaeudereinigungBerechnung {
     }
 
     /**
-     * Wohnfläche-Gesamtbezugsgröße = gesamte Fläche der Liegenschaft (Konstante
-     * {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}), unabhängig von Anzahl und Dauer der MV.
+     * Wohnfläche-Gesamtbezugsgröße = Konstante {@value #KONSTANTE_WOHNFLAECHE}.
      */
     static BigDecimal wohnflaecheGesamtbezugsgröße() {
-        Konstante lfl = Konstante.findById(KONSTANTE_LIEGENSCHAFTSFLAECHE);
-        if (lfl == null || lfl.wert == null) {
-            throw new IllegalStateException(
-                    "Konstante " + KONSTANTE_LIEGENSCHAFTSFLAECHE + " (Liegenschaftsfläche) fehlt");
-        }
-        return lfl.wert;
+        return FlaechenGesamtbezugsgröße.fuer(Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Mietfläche-Gesamtbezugsgröße = Konstante {@value #KONSTANTE_MIETFLAECHE}.
+     */
+    static BigDecimal mietflaecheGesamtbezugsgröße() {
+        return FlaechenGesamtbezugsgröße.fuer(Kostenschluessel.MIETFLAECHE);
     }
 
     /**
@@ -280,7 +284,8 @@ public class GebaeudereinigungBerechnung {
 
         static RelevanterVertrag aus(MietvertragKostenartZuordnung zeile, Abrechnungsjahrzeitraum zeitraum) {
             Kostenschluessel schluessel = zeile.kostenschluessel;
-            if (schluessel != Kostenschluessel.WOHNEINHEIT && schluessel != Kostenschluessel.WOHNFLAECHE) {
+            if (schluessel != Kostenschluessel.WOHNEINHEIT
+                    && !FlaechenGesamtbezugsgröße.istFlaechenSchluessel(schluessel)) {
                 throw new IllegalStateException(
                         "Unzulässiger Umlagenschlüssel für Gebäudereinigung bei Mietvertrag "
                                 + zeile.mietvertrag.id
@@ -293,7 +298,7 @@ public class GebaeudereinigungBerechnung {
         }
 
         private static BigDecimal individuelleBezugsgröße(Mietvertrag vertrag, Kostenschluessel schluessel) {
-            if (schluessel == Kostenschluessel.WOHNFLAECHE) {
+            if (FlaechenGesamtbezugsgröße.istFlaechenSchluessel(schluessel)) {
                 BigDecimal wohnflaeche = vertrag.mieteinheit.wohnflaeche;
                 if (wohnflaeche == null) {
                     throw new IllegalStateException(

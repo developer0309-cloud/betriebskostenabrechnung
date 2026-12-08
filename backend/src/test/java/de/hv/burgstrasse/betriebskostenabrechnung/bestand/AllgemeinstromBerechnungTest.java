@@ -143,8 +143,8 @@ class AllgemeinstromBerechnungTest {
 
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        // Gesamt = Liegenschaftsfläche LFl, nicht Summe der MV-Wohnflächen
-        BigDecimal gesamt = liegenschaftsflaeche();
+        // Gesamt = Konstante WFl, nicht Summe der MV-Wohnflächen
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal betrag = new BigDecimal("129.90");
         BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
         BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
@@ -212,10 +212,10 @@ class AllgemeinstromBerechnungTest {
 
         int dauerA = Abrechnungsdauer.aus(vertragA, Abrechnungsjahrzeitraum.aus(2025)).tage();
         assertEquals(181, dauerA);
-        // Gesamt = LFl (Liegenschaft), nicht zeitgewichtete Summe der MV
+        // Gesamt = Konstante WFl, nicht zeitgewichtete Summe der MV
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        BigDecimal gesamt = liegenschaftsflaeche();
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal anteilA = erwartet(new BigDecimal("129.90"), flaecheA, dauerA, gesamt, 365);
         BigDecimal anteilB = erwartet(new BigDecimal("129.90"), flaecheB, 365, gesamt, 365);
 
@@ -389,7 +389,7 @@ class AllgemeinstromBerechnungTest {
         berechnung.berechnen(2025, protokoll, aktiveImJahr(2025));
         String text = protokoll.text();
 
-        BigDecimal wohnflaecheGesamt = liegenschaftsflaeche();
+        BigDecimal wohnflaecheGesamt = wohnflaecheKonstante();
         BigDecimal personenGesamt = zeitgewichtet(new BigDecimal("1"), 365, 365);
 
         assertTrue(text.contains("MV VH-EG-9721"));
@@ -568,10 +568,10 @@ class AllgemeinstromBerechnungTest {
                         RoundingMode.HALF_UP);
     }
 
-    /** Gesamtbezugsgröße Wohnfläche = Konstante LFl. */
-    private static BigDecimal liegenschaftsflaeche() {
-        Konstante lfl = Konstante.findById(AllgemeinstromBerechnung.KONSTANTE_LIEGENSCHAFTSFLAECHE);
-        return lfl.wert;
+    /** Gesamtbezugsgröße Wohnfläche = Konstante WFl. */
+    private static BigDecimal wohnflaecheKonstante() {
+        Konstante wfl = Konstante.findById(AllgemeinstromBerechnung.KONSTANTE_WOHNFLAECHE);
+        return wfl.wert;
     }
 
     private static NatuerlichePerson person(String vorname, String nachname) {

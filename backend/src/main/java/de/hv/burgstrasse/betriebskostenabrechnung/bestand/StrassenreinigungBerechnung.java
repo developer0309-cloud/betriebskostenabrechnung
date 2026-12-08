@@ -18,12 +18,12 @@ import java.util.stream.Collectors;
  * <p>Jahresdauer: {@link Abrechnungsjahrdauer} aus dem {@link Abrechnungsjahrzeitraum}
  * (365 bzw. 366 im Schaltjahr).
  *
- * <p>Umlage: vorläufige Kostenanteile je relevantem Mietvertrag nur nach Wohnfläche.
+ * <p>Umlage: vorläufige Kostenanteile je relevantem Mietvertrag nach Wohnfläche oder Mietfläche.
  * Relevante MV = aus der übergebenen Menge aktiver MV jene mit Umlage Kostenart
  * Strassenreinigung (Jahr-Schnitt liegt bei der Einstiegsfunktion der Abrechnungserstellung).
- * Zulässiger Schlüssel: ausschließlich {@link Kostenschluessel#WOHNFLAECHE}.
- * Gesamtbezugsgröße = Konstante {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}
- * (gesamte Fläche der Liegenschaft), nicht die Summe der Mietvertragsflächen.
+ * Zulässige Schlüssel: {@link Kostenschluessel#WOHNFLAECHE} und {@link Kostenschluessel#MIETFLAECHE}.
+ * Gesamtbezugsgröße Wohnfläche = Konstante WFl, Mietfläche = Konstante MFl
+ * (nicht die Summe der Mietvertragsflächen).
  *
  * <p>Korrektur: {@code korrekturfaktor = Belegbetrag / vorläufige Gesamtsumme}.
  * Die vorläufigen Kostenanteile bleiben unverändert; separat gilt
@@ -35,8 +35,11 @@ import java.util.stream.Collectors;
 public class StrassenreinigungBerechnung {
     public static final String KOSTENART_NAME = "Strassenreinigung";
 
-    /** Kürzel der Konstante Liegenschaftsfläche (Gesamtbezugsgröße bei Umlage Wohnfläche). */
-    static final String KONSTANTE_LIEGENSCHAFTSFLAECHE = "LFl";
+    /** Kürzel der Konstante Wohnfläche (Gesamtbezugsgröße bei Umlage Wohnfläche). */
+    static final String KONSTANTE_WOHNFLAECHE = FlaechenGesamtbezugsgröße.KONSTANTE_WOHNFLAECHE;
+
+    /** Kürzel der Konstante Mietfläche (Gesamtbezugsgröße bei Umlage Mietfläche). */
+    static final String KONSTANTE_MIETFLAECHE = FlaechenGesamtbezugsgröße.KONSTANTE_MIETFLAECHE;
 
     /** Rechengenauigkeit der vorläufigen Anteile und des Korrekturfaktors. */
     static final int ANTEIL_SKALA = 10;
@@ -71,12 +74,11 @@ public class StrassenreinigungBerechnung {
                 "Kalenderjahr %d — %d relevante Mietverträge für Strassenreinigung",
                 jahr, relevante.size());
 
-        BigDecimal summeWohnflaeche = wohnflaecheGesamtbezugsgröße();
-
         List<BigDecimal> vorlaeufigeAnteile = new ArrayList<>(relevante.size());
         BigDecimal vorlaeufigeGesamtsumme = BigDecimal.ZERO;
         for (RelevanterVertrag eintrag : relevante) {
-            if (summeWohnflaeche.compareTo(BigDecimal.ZERO) == 0) {
+            BigDecimal gesamtgroesse = FlaechenGesamtbezugsgröße.fuer(eintrag.schluessel());
+            if (gesamtgroesse.compareTo(BigDecimal.ZERO) == 0) {
                 String meldung = "Gesamtbezugsgröße 0 für Schlüssel "
                         + eintrag.schluessel().schluesselwert()
                         + " (Division durch null) bei Mietvertrag "
@@ -89,7 +91,7 @@ public class StrassenreinigungBerechnung {
                     .multiply(eintrag.individuelleBezugsgröße())
                     .multiply(BigDecimal.valueOf(eintrag.abrechnungsdauer().tage()))
                     .divide(
-                            summeWohnflaeche.multiply(BigDecimal.valueOf(jahresdauer.tage())),
+                            gesamtgroesse.multiply(BigDecimal.valueOf(jahresdauer.tage())),
                             ANTEIL_SKALA,
                             RoundingMode.HALF_UP);
 
@@ -103,7 +105,7 @@ public class StrassenreinigungBerechnung {
                     eintrag.schluessel().schluesselwert(),
                     eintrag.individuelleBezugsgröße().toPlainString(),
                     eintrag.abrechnungsdauer().tage(),
-                    summeWohnflaeche.toPlainString(),
+                    gesamtgroesse.toPlainString(),
                     jahresdauer.tage(),
                     betrag.toPlainString(),
                     vorlaeufigerAnteil.toPlainString());
@@ -224,16 +226,17 @@ public class StrassenreinigungBerechnung {
     }
 
     /**
-     * Wohnfläche-Gesamtbezugsgröße = gesamte Fläche der Liegenschaft (Konstante
-     * {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}), unabhängig von Anzahl und Dauer der MV.
+     * Wohnfläche-Gesamtbezugsgröße = Konstante {@value #KONSTANTE_WOHNFLAECHE}.
      */
     static BigDecimal wohnflaecheGesamtbezugsgröße() {
-        Konstante lfl = Konstante.findById(KONSTANTE_LIEGENSCHAFTSFLAECHE);
-        if (lfl == null || lfl.wert == null) {
-            throw new IllegalStateException(
-                    "Konstante " + KONSTANTE_LIEGENSCHAFTSFLAECHE + " (Liegenschaftsfläche) fehlt");
-        }
-        return lfl.wert;
+        return FlaechenGesamtbezugsgröße.fuer(Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Mietfläche-Gesamtbezugsgröße = Konstante {@value #KONSTANTE_MIETFLAECHE}.
+     */
+    static BigDecimal mietflaecheGesamtbezugsgröße() {
+        return FlaechenGesamtbezugsgröße.fuer(Kostenschluessel.MIETFLAECHE);
     }
 
     private static String mieterName(Mieter mieter) {
@@ -256,7 +259,7 @@ public class StrassenreinigungBerechnung {
 
         static RelevanterVertrag aus(MietvertragKostenartZuordnung zeile, Abrechnungsjahrzeitraum zeitraum) {
             Kostenschluessel schluessel = zeile.kostenschluessel;
-            if (schluessel != Kostenschluessel.WOHNFLAECHE) {
+            if (!FlaechenGesamtbezugsgröße.istFlaechenSchluessel(schluessel)) {
                 throw new IllegalStateException(
                         "Unzulässiger Umlagenschlüssel für Strassenreinigung bei Mietvertrag "
                                 + zeile.mietvertrag.id

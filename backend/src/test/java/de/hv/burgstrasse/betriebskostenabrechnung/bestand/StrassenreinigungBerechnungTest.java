@@ -129,8 +129,8 @@ class StrassenreinigungBerechnungTest {
 
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        // Gesamt = Liegenschaftsfläche LFl, nicht Summe der MV-Wohnflächen
-        BigDecimal gesamt = liegenschaftsflaeche();
+        // Gesamt = Konstante WFl, nicht Summe der MV-Wohnflächen
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal betrag = new BigDecimal("129.90");
         BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
         BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
@@ -197,10 +197,10 @@ class StrassenreinigungBerechnungTest {
 
         int dauerA = Abrechnungsdauer.aus(vertragA, Abrechnungsjahrzeitraum.aus(2025)).tage();
         assertEquals(181, dauerA);
-        // Gesamt = LFl (Liegenschaft), nicht zeitgewichtete Summe der MV
+        // Gesamt = Konstante WFl, nicht zeitgewichtete Summe der MV
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        BigDecimal gesamt = liegenschaftsflaeche();
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal anteilA = erwartet(new BigDecimal("129.90"), flaecheA, dauerA, gesamt, 365);
         BigDecimal anteilB = erwartet(new BigDecimal("129.90"), flaecheB, 365, gesamt, 365);
 
@@ -478,10 +478,10 @@ class StrassenreinigungBerechnungTest {
                         RoundingMode.HALF_UP);
     }
 
-    /** Gesamtbezugsgröße Wohnfläche = Konstante LFl. */
-    private static BigDecimal liegenschaftsflaeche() {
-        Konstante lfl = Konstante.findById(StrassenreinigungBerechnung.KONSTANTE_LIEGENSCHAFTSFLAECHE);
-        return lfl.wert;
+    /** Gesamtbezugsgröße Wohnfläche = Konstante WFl. */
+    private static BigDecimal wohnflaecheKonstante() {
+        Konstante wfl = Konstante.findById(StrassenreinigungBerechnung.KONSTANTE_WOHNFLAECHE);
+        return wfl.wert;
     }
 
     private static NatuerlichePerson person(String vorname, String nachname) {

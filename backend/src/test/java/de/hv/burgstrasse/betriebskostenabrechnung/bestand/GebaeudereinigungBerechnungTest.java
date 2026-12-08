@@ -365,7 +365,7 @@ class GebaeudereinigungBerechnungTest {
 
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        // Gesamt = Liegenschaftsfläche LFl, analog Niederschlagswasser
+        // Gesamt = Konstante WFl, analog Niederschlagswasser
         BigDecimal gesamt = GebaeudereinigungBerechnung.wohnflaecheGesamtbezugsgröße();
         BigDecimal betrag = new BigDecimal("129.90");
         BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
