@@ -19,7 +19,7 @@ class KostenartResourceTest {
                 .get("/api/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(7))
+                .body("", hasSize(8))
                 .body("[0].name", equalTo("Allgemeinstrom"))
                 .body("[0].beschreibung", equalTo(
                         "Allgemeinstrom abzgl. Betriebsstromkosten Heizung VH und abzgl. Betriebsstromkosten Heizung HH"))
@@ -36,7 +36,9 @@ class KostenartResourceTest {
                 .body("[5].name", equalTo("Niederschlagswasser"))
                 .body("[5].beschreibung", equalTo("Niederschlagswasser"))
                 .body("[6].name", equalTo("Strassenreinigung"))
-                .body("[6].beschreibung", equalTo("Strassenreinigung"));
+                .body("[6].beschreibung", equalTo("Strassenreinigung"))
+                .body("[7].name", equalTo("Versicherungen"))
+                .body("[7].beschreibung", equalTo("Gebäudeversicherung/ Glasversicherung"));
     }
 
     private static String token() {

@@ -48,6 +48,9 @@ public class AbrechnungErstellenService {
     @Inject
     GrundsteuerBerechnung grundsteuerBerechnung;
 
+    @Inject
+    VersicherungenBerechnung versicherungenBerechnung;
+
     public Ergebnis erstellen(int jahr) {
         return erstellen(jahr, (protokoll, aktive) -> {
             allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive);
@@ -60,6 +63,8 @@ public class AbrechnungErstellenService {
             protokoll.zeile("Strassenreinigung-Berechnung abgeschlossen.");
             grundsteuerBerechnung.berechnen(jahr, protokoll, aktive);
             protokoll.zeile("Grundsteuer-Berechnung abgeschlossen.");
+            versicherungenBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Versicherungen-Berechnung abgeschlossen.");
         });
     }
 

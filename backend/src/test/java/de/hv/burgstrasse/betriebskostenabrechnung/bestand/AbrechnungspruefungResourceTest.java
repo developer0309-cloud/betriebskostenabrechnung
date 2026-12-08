@@ -24,7 +24,7 @@ class AbrechnungspruefungResourceTest {
                 .statusCode(200)
                 .body("jahr", equalTo(1999))
                 .body("abrechnungMoeglich", equalTo(false))
-                .body("punkte", hasSize(12))
+                .body("punkte", hasSize(13))
                 .body("punkte.find { it.code == 'ABRECHNUNGSJAHR' }.bestanden", equalTo(false));
     }
 
@@ -39,7 +39,7 @@ class AbrechnungspruefungResourceTest {
                 .statusCode(200)
                 .body("jahr", equalTo(2025))
                 .body("abrechnungMoeglich", equalTo(false))
-                .body("punkte", hasSize(12))
+                .body("punkte", hasSize(13))
                 .body("punkte.code", hasItem("BELEGE"))
                 .body("punkte.code", hasItem("VERTRAEGE_OHNE_UEBERLAPPUNG"))
                 .body("punkte.code", hasItem("EINHEITEN_STAMMDATEN"))
@@ -49,13 +49,15 @@ class AbrechnungspruefungResourceTest {
                 .body("punkte.code", hasItem("MUELLABFUHR_SCHLUESSEL"))
                 .body("punkte.code", hasItem("STRASSENREINIGUNG_SCHLUESSEL"))
                 .body("punkte.code", hasItem("GRUNDSTEUER_SCHLUESSEL"))
+                .body("punkte.code", hasItem("VERSICHERUNGEN_SCHLUESSEL"))
                 .body("punkte.find { it.code == 'BELEGE' }.bestanden", equalTo(false))
                 .body("punkte.find { it.code == 'BELEGE_GUELTIG' }.bestanden", equalTo(true))
                 .body("punkte.find { it.code == 'ALLGEMEINSTROM_SCHLUESSEL' }.bestanden", equalTo(true))
                 .body("punkte.find { it.code == 'NIEDERSCHLAGSWASSER_SCHLUESSEL' }.bestanden", equalTo(true))
                 .body("punkte.find { it.code == 'MUELLABFUHR_SCHLUESSEL' }.bestanden", equalTo(true))
                 .body("punkte.find { it.code == 'STRASSENREINIGUNG_SCHLUESSEL' }.bestanden", equalTo(true))
-                .body("punkte.find { it.code == 'GRUNDSTEUER_SCHLUESSEL' }.bestanden", equalTo(true));
+                .body("punkte.find { it.code == 'GRUNDSTEUER_SCHLUESSEL' }.bestanden", equalTo(true))
+                .body("punkte.find { it.code == 'VERSICHERUNGEN_SCHLUESSEL' }.bestanden", equalTo(true));
     }
 
     @Test
@@ -151,7 +153,8 @@ class AbrechnungspruefungResourceTest {
                         .body("punkte.find { it.code == 'NIEDERSCHLAGSWASSER_SCHLUESSEL' }.bestanden", equalTo(true))
                         .body("punkte.find { it.code == 'MUELLABFUHR_SCHLUESSEL' }.bestanden", equalTo(true))
                         .body("punkte.find { it.code == 'STRASSENREINIGUNG_SCHLUESSEL' }.bestanden", equalTo(true))
-                        .body("punkte.find { it.code == 'GRUNDSTEUER_SCHLUESSEL' }.bestanden", equalTo(true));
+                        .body("punkte.find { it.code == 'GRUNDSTEUER_SCHLUESSEL' }.bestanden", equalTo(true))
+                        .body("punkte.find { it.code == 'VERSICHERUNGEN_SCHLUESSEL' }.bestanden", equalTo(true));
             } finally {
                 given()
                         .header("Authorization", "Bearer " + token)
