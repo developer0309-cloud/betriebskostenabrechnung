@@ -3,6 +3,7 @@ package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -20,16 +21,30 @@ import java.util.stream.Collectors;
  * <p>Umlage: vorläufige Kostenanteile je relevantem Mietvertrag nach Wohnfläche bzw. Personen.
  * Relevante MV = aus der übergebenen Menge aktiver MV jene mit Umlage Kostenart Allgemeinstrom
  * (Jahr-Schnitt liegt bei der Einstiegsfunktion der Abrechnungserstellung).
- * Gesamtbezugsgröße Wohnfläche bzw. Personen = Summe
- * {@code (individuelle Bezugsgröße × Abrechnungsdauer / Abrechnungsjahrdauer)} über die
- * relevanten MV mit dem jeweiligen Schlüssel.
+ * Gesamtbezugsgröße Wohnfläche = Konstante {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}
+ * (gesamte Fläche der Liegenschaft), nicht die Summe der Mietvertragsflächen.
+ * Gesamtbezugsgröße Personen = Summe
+ * {@code (Personen × Abrechnungsdauer / Abrechnungsjahrdauer)} über die relevanten MV
+ * mit Personen-Schlüssel.
+ *
+ * <p>Korrektur: {@code korrekturfaktor = Belegbetrag / vorläufige Gesamtsumme}.
+ * Die vorläufigen Kostenanteile bleiben unverändert; separat gilt
+ * {@code finaler Anteil = vorläufiger Anteil × Korrekturfaktor}, buchhalterisch auf
+ * {@link #FINAL_ANTEIL_SKALA} Nachkommastellen mit {@link RoundingMode#HALF_UP}
+ * (3. Nachkommastelle entscheidet: {@code >= 5} auf, {@code < 5} ab).
  */
 @ApplicationScoped
 public class AllgemeinstromBerechnung {
     public static final String KOSTENART_NAME = "Allgemeinstrom";
 
-    /** Rechengenauigkeit der vorläufigen Anteile und der zeitgewichteten Gesamtbezugsgrößen. */
+    /** Kürzel der Konstante Liegenschaftsfläche (Gesamtbezugsgröße bei Umlage Wohnfläche). */
+    static final String KONSTANTE_LIEGENSCHAFTSFLAECHE = "LFl";
+
+    /** Rechengenauigkeit der vorläufigen Anteile, des Korrekturfaktors und der Personen-Gesamtbezugsgröße. */
     static final int ANTEIL_SKALA = 10;
+
+    /** Buchhalterische Genauigkeit der finalen Kostenanteile (EUR-Cent). */
+    static final int FINAL_ANTEIL_SKALA = 2;
 
     /**
      * @param aktiveImJahr aktive Mietverträge im Abrechnungsjahrzeitraum (bereits gefiltert und
@@ -57,9 +72,10 @@ public class AllgemeinstromBerechnung {
                 "Kalenderjahr %d — %d relevante Mietverträge für Allgemeinstrom",
                 jahr, relevante.size());
 
-        BigDecimal summeWohnflaeche = summeWohnflaecheGesamtbezugsgröße(relevante, jahresdauer);
+        BigDecimal summeWohnflaeche = wohnflaecheGesamtbezugsgröße();
         BigDecimal summePersonen = summePersonenGesamtbezugsgröße(relevante, jahresdauer);
 
+        List<BigDecimal> vorlaeufigeAnteile = new ArrayList<>(relevante.size());
         BigDecimal vorlaeufigeGesamtsumme = BigDecimal.ZERO;
         for (RelevanterVertrag eintrag : relevante) {
             BigDecimal gesamtgroesse = eintrag.schluessel() == Kostenschluessel.WOHNFLAECHE
@@ -97,12 +113,65 @@ public class AllgemeinstromBerechnung {
                     betrag.toPlainString(),
                     vorlaeufigerAnteil.toPlainString());
 
+            vorlaeufigeAnteile.add(vorlaeufigerAnteil);
             vorlaeufigeGesamtsumme = vorlaeufigeGesamtsumme.add(vorlaeufigerAnteil);
         }
 
         protokoll.zeile(
                 "Kalenderjahr %d — vorläufige Gesamtsumme Allgemeinstrom: %s EUR",
                 jahr, vorlaeufigeGesamtsumme.toPlainString());
+
+        BigDecimal korrekturfaktor = korrekturfaktor(betrag, vorlaeufigeGesamtsumme, jahr, protokoll);
+        protokoll.zeile(
+                "Kalenderjahr %d — Korrekturfaktor Allgemeinstrom: %s"
+                        + " (Belegbetrag %s / vorläufige Gesamtsumme %s)",
+                jahr,
+                korrekturfaktor.toPlainString(),
+                betrag.toPlainString(),
+                vorlaeufigeGesamtsumme.toPlainString());
+
+        BigDecimal finaleGesamtsumme = BigDecimal.ZERO;
+        for (int i = 0; i < relevante.size(); i++) {
+            RelevanterVertrag eintrag = relevante.get(i);
+            BigDecimal vorlaeufigerAnteil = vorlaeufigeAnteile.get(i);
+            BigDecimal finalerAnteil = vorlaeufigerAnteil
+                    .multiply(korrekturfaktor)
+                    .setScale(FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+            protokoll.zeile(
+                    "MV %s — vorläufiger Kostenanteil: %s, Korrekturfaktor: %s,"
+                            + " finaler Kostenanteil: %s",
+                    eintrag.vertrag().id,
+                    vorlaeufigerAnteil.toPlainString(),
+                    korrekturfaktor.toPlainString(),
+                    finalerAnteil.toPlainString());
+            finaleGesamtsumme = finaleGesamtsumme.add(finalerAnteil);
+        }
+
+        protokoll.zeile(
+                "Kalenderjahr %d — finale Gesamtsumme Allgemeinstrom: %s EUR",
+                jahr, finaleGesamtsumme.toPlainString());
+    }
+
+    /**
+     * {@code Belegbetrag / vorläufige Gesamtsumme}. Bei Belegbetrag und Gesamtsumme 0 → 1
+     * (keine Korrektur nötig). Gesamtsumme 0 bei positivem Belegbetrag → Fehler.
+     */
+    static BigDecimal korrekturfaktor(
+            BigDecimal belegbetrag,
+            BigDecimal vorlaeufigeGesamtsumme,
+            int jahr,
+            Protokoll protokoll) {
+        if (vorlaeufigeGesamtsumme.compareTo(BigDecimal.ZERO) == 0) {
+            if (belegbetrag.compareTo(BigDecimal.ZERO) == 0) {
+                return BigDecimal.ONE.setScale(ANTEIL_SKALA);
+            }
+            String meldung = "vorläufige Gesamtsumme Allgemeinstrom 0 bei Belegbetrag "
+                    + belegbetrag.toPlainString()
+                    + " (Division durch null)";
+            protokoll.zeile("Kalenderjahr %d — %s", jahr, meldung);
+            throw new IllegalStateException(meldung);
+        }
+        return belegbetrag.divide(vorlaeufigeGesamtsumme, ANTEIL_SKALA, RoundingMode.HALF_UP);
     }
 
     /** Anzahl Tage des Kalenderjahres als {@link Abrechnungsjahrdauer} aus dem Zeitraum. */
@@ -160,12 +229,16 @@ public class AllgemeinstromBerechnung {
     }
 
     /**
-     * Zeitgewichtete Wohnfläche-Gesamtbezugsgröße: Summe über relevante MV mit Wohnfläche-Schlüssel von
-     * {@code Wohnfläche × Abrechnungsdauer / Abrechnungsjahrdauer}.
+     * Wohnfläche-Gesamtbezugsgröße = gesamte Fläche der Liegenschaft (Konstante
+     * {@value #KONSTANTE_LIEGENSCHAFTSFLAECHE}), unabhängig von Anzahl und Dauer der MV.
      */
-    private static BigDecimal summeWohnflaecheGesamtbezugsgröße(
-            List<RelevanterVertrag> relevante, Abrechnungsjahrdauer jahresdauer) {
-        return summeZeitgewichtet(relevante, Kostenschluessel.WOHNFLAECHE, jahresdauer);
+    static BigDecimal wohnflaecheGesamtbezugsgröße() {
+        Konstante lfl = Konstante.findById(KONSTANTE_LIEGENSCHAFTSFLAECHE);
+        if (lfl == null || lfl.wert == null) {
+            throw new IllegalStateException(
+                    "Konstante " + KONSTANTE_LIEGENSCHAFTSFLAECHE + " (Liegenschaftsfläche) fehlt");
+        }
+        return lfl.wert;
     }
 
     /**
@@ -174,16 +247,9 @@ public class AllgemeinstromBerechnung {
      */
     private static BigDecimal summePersonenGesamtbezugsgröße(
             List<RelevanterVertrag> relevante, Abrechnungsjahrdauer jahresdauer) {
-        return summeZeitgewichtet(relevante, Kostenschluessel.PERSONEN, jahresdauer);
-    }
-
-    private static BigDecimal summeZeitgewichtet(
-            List<RelevanterVertrag> relevante,
-            Kostenschluessel schluessel,
-            Abrechnungsjahrdauer jahresdauer) {
         BigDecimal jahresTage = BigDecimal.valueOf(jahresdauer.tage());
         return relevante.stream()
-                .filter(eintrag -> eintrag.schluessel() == schluessel)
+                .filter(eintrag -> eintrag.schluessel() == Kostenschluessel.PERSONEN)
                 .map(eintrag -> eintrag.individuelleBezugsgröße()
                         .multiply(BigDecimal.valueOf(eintrag.abrechnungsdauer().tage()))
                         .divide(jahresTage, ANTEIL_SKALA, RoundingMode.HALF_UP))
