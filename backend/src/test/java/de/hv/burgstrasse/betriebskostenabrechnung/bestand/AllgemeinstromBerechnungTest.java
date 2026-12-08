@@ -483,6 +483,17 @@ class AllgemeinstromBerechnungTest {
         strasseBeleg.kostenart = Kostenart.findById(StrassenreinigungBerechnung.KOSTENART_NAME);
         strasseBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         strasseBeleg.persist();
+        MietvertragKostenartZuordnung grundsteuer = new MietvertragKostenartZuordnung();
+        grundsteuer.mietvertrag = vertrag;
+        grundsteuer.kostenart = Kostenart.findById(GrundsteuerBerechnung.KOSTENART_NAME);
+        grundsteuer.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        grundsteuer.persist();
+        Beleg grundsteuerBeleg = new Beleg();
+        grundsteuerBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        grundsteuerBeleg.betrag = new BigDecimal("9.00");
+        grundsteuerBeleg.kostenart = Kostenart.findById(GrundsteuerBerechnung.KOSTENART_NAME);
+        grundsteuerBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        grundsteuerBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -498,6 +509,7 @@ class AllgemeinstromBerechnungTest {
         assertTrue(protokoll.contains("vorläufige Gesamtsumme Müllabfuhr:"));
         assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Strassenreinigung-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Grundsteuer-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
