@@ -1,6 +1,7 @@
 package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,8 +130,8 @@ class NiederschlagswasserBerechnungTest {
 
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        // Gesamt = Liegenschaftsfläche LFl, nicht Summe der MV-Wohnflächen
-        BigDecimal gesamt = liegenschaftsflaeche();
+        // Gesamt = Konstante WFl, nicht Summe der MV-Wohnflächen
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal betrag = new BigDecimal("129.90");
         BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
         BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
@@ -178,6 +179,43 @@ class NiederschlagswasserBerechnungTest {
 
     @Test
     @TestTransaction
+    void umlageNachMietflaecheNutztKonstanteMFl() {
+        NatuerlichePerson personA = person("Anna", "Miet");
+        NatuerlichePerson personB = person("Bert", "Flaeche");
+        Mieter mieterA = mieter(personA);
+        Mieter mieterB = mieter(personB);
+        Mietvertrag vertragA = vertrag(
+                "VH-EG-8711", 1L, mieterA, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        Mietvertrag vertragB = vertrag(
+                "VH-1.OG-8712", 2L, mieterB, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertragA, Kostenschluessel.MIETFLAECHE);
+        zuordnung(vertragB, Kostenschluessel.MIETFLAECHE);
+        beleg(2025, "129.90");
+
+        Protokoll protokoll = new Protokoll();
+        berechnung.berechnen(2025, protokoll, aktiveImJahr(2025));
+        String text = protokoll.text();
+
+        BigDecimal flaecheA = new BigDecimal("45.75");
+        BigDecimal flaecheB = new BigDecimal("84.15");
+        BigDecimal gesamt = mietflaecheKonstante();
+        BigDecimal betrag = new BigDecimal("129.90");
+        BigDecimal anteilA = erwartet(betrag, flaecheA, 365, gesamt, 365);
+        BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
+        BigDecimal summe = anteilA.add(anteilB);
+
+        assertTrue(text.contains("Umlagenschlüssel: Mietfläche"));
+        assertTrue(text.contains("individuelle Bezugsgröße: 45.75"));
+        assertTrue(text.contains("Gesamtbezugsgröße: " + gesamt.toPlainString()));
+        assertNotEquals(wohnflaecheKonstante(), gesamt);
+        assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
+        assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
+        assertTrue(text.contains(
+                "vorläufige Gesamtsumme Niederschlagswasser: " + summe.toPlainString() + " EUR"));
+    }
+
+    @Test
+    @TestTransaction
     void umlageNachWohnflaecheUndTeiljahr() {
         NatuerlichePerson personA = person("Anna", "Teil");
         NatuerlichePerson personB = person("Bert", "Voll");
@@ -197,10 +235,10 @@ class NiederschlagswasserBerechnungTest {
 
         int dauerA = Abrechnungsdauer.aus(vertragA, Abrechnungsjahrzeitraum.aus(2025)).tage();
         assertEquals(181, dauerA);
-        // Gesamt = LFl (Liegenschaft), nicht zeitgewichtete Summe der MV
+        // Gesamt = Konstante WFl, nicht zeitgewichtete Summe der MV
         BigDecimal flaecheA = new BigDecimal("45.75");
         BigDecimal flaecheB = new BigDecimal("84.15");
-        BigDecimal gesamt = liegenschaftsflaeche();
+        BigDecimal gesamt = wohnflaecheKonstante();
         BigDecimal anteilA = erwartet(new BigDecimal("129.90"), flaecheA, dauerA, gesamt, 365);
         BigDecimal anteilB = erwartet(new BigDecimal("129.90"), flaecheB, 365, gesamt, 365);
 
@@ -478,10 +516,16 @@ class NiederschlagswasserBerechnungTest {
                         RoundingMode.HALF_UP);
     }
 
-    /** Gesamtbezugsgröße Wohnfläche = Konstante LFl. */
-    private static BigDecimal liegenschaftsflaeche() {
-        Konstante lfl = Konstante.findById(NiederschlagswasserBerechnung.KONSTANTE_LIEGENSCHAFTSFLAECHE);
-        return lfl.wert;
+    /** Gesamtbezugsgröße Wohnfläche = Konstante WFl. */
+    private static BigDecimal wohnflaecheKonstante() {
+        Konstante wfl = Konstante.findById(NiederschlagswasserBerechnung.KONSTANTE_WOHNFLAECHE);
+        return wfl.wert;
+    }
+
+    /** Gesamtbezugsgröße Mietfläche = Konstante MFl. */
+    private static BigDecimal mietflaecheKonstante() {
+        Konstante mfl = Konstante.findById(NiederschlagswasserBerechnung.KONSTANTE_MIETFLAECHE);
+        return mfl.wert;
     }
 
     private static NatuerlichePerson person(String vorname, String nachname) {
@@ -515,10 +559,15 @@ class NiederschlagswasserBerechnungTest {
     }
 
     private static MietvertragKostenartZuordnung zuordnung(Mietvertrag vertrag) {
+        return zuordnung(vertrag, Kostenschluessel.WOHNFLAECHE);
+    }
+
+    private static MietvertragKostenartZuordnung zuordnung(
+            Mietvertrag vertrag, Kostenschluessel schluessel) {
         MietvertragKostenartZuordnung zeile = new MietvertragKostenartZuordnung();
         zeile.mietvertrag = vertrag;
         zeile.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
-        zeile.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        zeile.kostenschluessel = schluessel;
         zeile.persist();
         return zeile;
     }

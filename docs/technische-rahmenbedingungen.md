@@ -65,7 +65,7 @@ Lokal mit Anmeldung. Benutzername und Passwort werden in der Quarkus-Applikation
 - Gebäudekürzel: VH für Vorderhaus, HH für Hinterhaus.
 - Die Identifikation eines Mietvertrags hat die Form `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>`. Die Nummer ist positiv und läuft über alle Mietverträge.
 - Abrechnungsjahre sind der Katalog 2025 und 2026 (`/api/abrechnungsjahre`, nur Lesen). Zeitraum je Jahr: 1.1.–31.12.
-- Konstanten sind Katalogwerte mit Kürzel, Beschreibung und Wert (`/api/konstanten`, nur Lesen). Bekannt: LFl Liegenschaftsfläche (554,30), MietFlHH Mietfläche Hinterhaus (174,85), MietFlVH Mietfläche Vorderhaus (379,45), RWMHH Rauchwarnmelder Hinterhaus (8), RWMVH Rauchwarnmelder Vorderhaus (13), WohnFlHH Wohnfläche Hinterhaus (HH ohne Lager, 128,73), WohnFlVH Wohnfläche Vorderhaus (379,45).
+- Konstanten sind Katalogwerte mit Kürzel, Beschreibung und Wert (`/api/konstanten`, nur Lesen). Bekannt: LFl Liegenschaftsfläche (554,30), MFl Mietfläche (Summe aller Mieteinheiten inkl. Lager, 554,30), WFl Wohnfläche (Summe aller Mieteinheiten ohne Lager, 508,18).
 - Betriebskostenvorauszahlungen gehören zum Mieter (`/api/betriebskostenvorauszahlungen`), nicht zum Mietvertrag. Je Mieter und Abrechnungsjahr höchstens ein Betrag.
 - Mieteinheiten werden nur gewählt. Sie werden nicht neu angelegt, geändert oder gelöscht.
 - Die Zuordnung von Kostenart zu Kostenschlüssel am Mietvertrag folgt später und ist nicht Teil von 0.1.0.

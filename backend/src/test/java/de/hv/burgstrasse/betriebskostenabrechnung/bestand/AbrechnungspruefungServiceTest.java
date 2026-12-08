@@ -105,7 +105,7 @@ class AbrechnungspruefungServiceTest {
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9311", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
-        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.RWMVH);
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.DIREKT);
         zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
@@ -113,25 +113,44 @@ class AbrechnungspruefungServiceTest {
         AbrechnungspruefungService.Pruefpunkt punkt =
                 punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL);
         assertFalse(punkt.bestanden());
-        assertTrue(punkt.hinweis().contains("VH-EG-9311 → RWMVH"));
+        assertTrue(punkt.hinweis().contains("VH-EG-9311 → direkt"));
         assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
         assertFalse(ergebnis.abrechnungMoeglich());
     }
 
     @Test
     @TestTransaction
-    void niederschlagswasserMitWohnflaecheBesteht() {
+    void niederschlagswasserMitMietflaecheBesteht() {
         NatuerlichePerson person = person("Nies", "Ok");
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9320", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
-        zuordnung(vertrag, "Niederschlagswasser", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Niederschlagswasser", Kostenschluessel.MIETFLAECHE);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL).bestanden());
         assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void niederschlagswasserMitWohnflaecheScheitert() {
+        NatuerlichePerson person = person("Nies", "Wohn");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9322", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Niederschlagswasser", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9322 → Wohnfläche"));
+        assertFalse(ergebnis.abrechnungMoeglich());
     }
 
     @Test
@@ -157,13 +176,13 @@ class AbrechnungspruefungServiceTest {
 
     @Test
     @TestTransaction
-    void muellabfuhrMitWohnflaecheBesteht() {
+    void muellabfuhrMitMietflaecheBesteht() {
         NatuerlichePerson person = person("Muell", "Ok");
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9330", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
-        zuordnung(vertrag, "Müllabfuhr", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Müllabfuhr", Kostenschluessel.MIETFLAECHE);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
@@ -194,13 +213,13 @@ class AbrechnungspruefungServiceTest {
 
     @Test
     @TestTransaction
-    void strassenreinigungMitWohnflaecheBesteht() {
+    void strassenreinigungMitMietflaecheBesteht() {
         NatuerlichePerson person = person("Strasse", "Ok");
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9340", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
-        zuordnung(vertrag, "Strassenreinigung", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Strassenreinigung", Kostenschluessel.MIETFLAECHE);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
@@ -231,13 +250,13 @@ class AbrechnungspruefungServiceTest {
 
     @Test
     @TestTransaction
-    void grundsteuerMitWohnflaecheBesteht() {
+    void grundsteuerMitMietflaecheBesteht() {
         NatuerlichePerson person = person("Grund", "Ok");
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9350", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
-        zuordnung(vertrag, "Grundsteuer", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Grundsteuer", Kostenschluessel.MIETFLAECHE);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
@@ -268,13 +287,13 @@ class AbrechnungspruefungServiceTest {
 
     @Test
     @TestTransaction
-    void versicherungenMitWohnflaecheBesteht() {
+    void versicherungenMitMietflaecheBesteht() {
         NatuerlichePerson person = person("Vers", "Ok");
         Mieter mieter = mieter(person);
         Mietvertrag vertrag = vertrag(
                 "VH-EG-9360", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
-        zuordnung(vertrag, "Versicherungen", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Versicherungen", Kostenschluessel.MIETFLAECHE);
         beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
 
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
@@ -333,6 +352,25 @@ class AbrechnungspruefungServiceTest {
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
         assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void gebaeudereinigungMitMietflaecheScheitert() {
+        NatuerlichePerson person = person("Geb", "Miet");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9373", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Gebäudereinigung", Kostenschluessel.MIETFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9373 → Mietfläche"));
+        assertFalse(ergebnis.abrechnungMoeglich());
     }
 
     @Test
