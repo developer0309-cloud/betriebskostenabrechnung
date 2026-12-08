@@ -19,17 +19,19 @@ class KostenschluesselResourceTest {
                 .get("/api/kostenschluessel")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(5))
-                .body("[0].schluesselwert", equalTo("direkt"))
-                .body("[0].beschreibung", equalTo("Direkte Kostenzuordnung"))
-                .body("[1].schluesselwert", equalTo("Mietfläche"))
-                .body("[1].beschreibung", equalTo("Umlage nach vermieteter Fläche in Quadratmeter"))
-                .body("[2].schluesselwert", equalTo("Personen"))
-                .body("[2].beschreibung", equalTo("Anzahl Personen"))
-                .body("[3].schluesselwert", equalTo("Wohneinheit"))
-                .body("[3].beschreibung", equalTo("Umlage nach Anzahl Wohneinheiten"))
-                .body("[4].schluesselwert", equalTo("Wohnfläche"))
-                .body("[4].beschreibung", equalTo("Umlage nach Wohnfläche in Quadratmeter"));
+                .body("", hasSize(6))
+                .body("[0].schluesselwert", equalTo("Anzahl Rauchwarnmelder"))
+                .body("[0].beschreibung", equalTo("Umlage nach Anzahl der installierten Rauchwarnmelder"))
+                .body("[1].schluesselwert", equalTo("direkt"))
+                .body("[1].beschreibung", equalTo("Direkte Kostenzuordnung"))
+                .body("[2].schluesselwert", equalTo("Mietfläche"))
+                .body("[2].beschreibung", equalTo("Umlage nach vermieteter Fläche in Quadratmeter"))
+                .body("[3].schluesselwert", equalTo("Personen"))
+                .body("[3].beschreibung", equalTo("Anzahl Personen"))
+                .body("[4].schluesselwert", equalTo("Wohneinheit"))
+                .body("[4].beschreibung", equalTo("Umlage nach Anzahl Wohneinheiten"))
+                .body("[5].schluesselwert", equalTo("Wohnfläche"))
+                .body("[5].beschreibung", equalTo("Umlage nach Wohnfläche in Quadratmeter"));
     }
 
     private static String token() {
