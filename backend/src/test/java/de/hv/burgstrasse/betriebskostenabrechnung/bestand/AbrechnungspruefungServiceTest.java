@@ -18,10 +18,10 @@ class AbrechnungspruefungServiceTest {
     AbrechnungspruefungService service;
 
     @Test
-    void pruefungEnthaeltDreizehnPunkte() {
+    void pruefungEnthaeltVierzehnPunkte() {
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertEquals(2025, ergebnis.jahr());
-        assertEquals(13, ergebnis.punkte().size());
+        assertEquals(14, ergebnis.punkte().size());
         assertEquals(
                 List.of(
                         AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR,
@@ -36,7 +36,8 @@ class AbrechnungspruefungServiceTest {
                         AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_GRUNDSTEUER_SCHLUESSEL,
-                        AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL),
+                        AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL),
                 ergebnis.punkte().stream().map(AbrechnungspruefungService.Pruefpunkt::code).toList());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
         assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
@@ -47,6 +48,7 @@ class AbrechnungspruefungServiceTest {
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GRUNDSTEUER_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
         assertFalse(ergebnis.abrechnungMoeglich());
     }
 
@@ -78,6 +80,7 @@ class AbrechnungspruefungServiceTest {
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GRUNDSTEUER_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
     }
 
     @Test
@@ -296,6 +299,59 @@ class AbrechnungspruefungServiceTest {
                 punkt(ergebnis, AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL);
         assertFalse(punkt.bestanden());
         assertTrue(punkt.hinweis().contains("VH-EG-9361 → Personen"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void gebaeudereinigungMitWohneinheitBesteht() {
+        NatuerlichePerson person = person("Geb", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9370", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Gebäudereinigung", Kostenschluessel.WOHNEINHEIT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void gebaeudereinigungMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Geb", "Wohn");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9372", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Gebäudereinigung", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void gebaeudereinigungMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Geb", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9371", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Gebäudereinigung", Kostenschluessel.PERSONEN);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9371 → Personen"));
         assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
         assertFalse(ergebnis.abrechnungMoeglich());
     }
