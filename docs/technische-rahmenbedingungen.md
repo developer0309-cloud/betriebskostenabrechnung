@@ -69,7 +69,7 @@ Lokal mit Anmeldung. Benutzername und Passwort werden in der Quarkus-Applikation
 - Betriebskostenvorauszahlungen gehören zum Mieter (`/api/betriebskostenvorauszahlungen`), nicht zum Mietvertrag. Je Mieter und Abrechnungsjahr höchstens ein Betrag.
 - Mieteinheiten werden nur gewählt. Sie werden nicht neu angelegt, geändert oder gelöscht.
 - Die Zuordnung von Kostenart zu Kostenschlüssel am Mietvertrag folgt später und ist nicht Teil von 0.1.0.
-- Kostenarten sind Katalogwerte mit Name und Beschreibung (`/api/kostenarten`, nur Lesen). Seed: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Müllabfuhr, Niederschlagswasser, Strassenreinigung.
+- Kostenarten sind Katalogwerte mit Name und Beschreibung (`/api/kostenarten`, nur Lesen). Seed: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung.
 - Kosten sind Belege unter `/api/belege`. Ein Beleg hat eine technische Identifikation, Abrechnungsjahr, Betrag in EUR, eine optionale Beschreibung, eine Kostenart (FK auf den Katalog) und das Kennzeichen direkt oder indirekt. Die Oberfläche nennt den Bereich Kosten.
 
 ## Persistenz
