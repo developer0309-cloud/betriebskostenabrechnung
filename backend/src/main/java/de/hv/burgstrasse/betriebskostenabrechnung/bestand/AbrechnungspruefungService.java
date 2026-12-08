@@ -28,10 +28,12 @@ public class AbrechnungspruefungService {
     static final String CODE_MUELLABFUHR_SCHLUESSEL = "MUELLABFUHR_SCHLUESSEL";
     static final String CODE_STRASSENREINIGUNG_SCHLUESSEL = "STRASSENREINIGUNG_SCHLUESSEL";
     static final String CODE_GRUNDSTEUER_SCHLUESSEL = "GRUNDSTEUER_SCHLUESSEL";
+    static final String CODE_VERSICHERUNGEN_SCHLUESSEL = "VERSICHERUNGEN_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
     static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
     static final String KOSTENART_STRASSENREINIGUNG = "Strassenreinigung";
     static final String KOSTENART_GRUNDSTEUER = "Grundsteuer";
+    static final String KOSTENART_VERSICHERUNGEN = "Versicherungen";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -160,6 +162,16 @@ public class AbrechnungspruefungService {
                 grundsteuerSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeGrundsteuer)));
+
+        List<String> unzulaessigeVersicherungen = versicherungenMitFalschemSchluessel(vertraegeImJahr);
+        boolean versicherungenSchluesselOk = unzulaessigeVersicherungen.isEmpty();
+        punkte.add(punkt(
+                CODE_VERSICHERUNGEN_SCHLUESSEL,
+                "Versicherungen-Umlagen nur Wohnfläche",
+                versicherungenSchluesselOk,
+                versicherungenSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeVersicherungen)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -390,6 +402,24 @@ public class AbrechnungspruefungService {
         return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
                 .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
                 .filter(zeile -> KOSTENART_GRUNDSTEUER.equals(zeile.kostenart.name))
+                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
+                .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
+                .sorted()
+                .toList();
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Versicherungen ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne Versicherungen-Umlage gelten als ok.
+     */
+    static List<String> versicherungenMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        if (vertraegeImJahr.isEmpty()) {
+            return List.of();
+        }
+        var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
+        return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
+                .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
+                .filter(zeile -> KOSTENART_VERSICHERUNGEN.equals(zeile.kostenart.name))
                 .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.WOHNFLAECHE)
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()

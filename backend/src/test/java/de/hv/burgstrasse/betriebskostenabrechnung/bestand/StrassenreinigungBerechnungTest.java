@@ -418,6 +418,18 @@ class StrassenreinigungBerechnungTest {
         grundsteuerBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         grundsteuerBeleg.persist();
 
+        MietvertragKostenartZuordnung versicherungen = new MietvertragKostenartZuordnung();
+        versicherungen.mietvertrag = vertrag;
+        versicherungen.kostenart = Kostenart.findById(VersicherungenBerechnung.KOSTENART_NAME);
+        versicherungen.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        versicherungen.persist();
+        Beleg versicherungenBeleg = new Beleg();
+        versicherungenBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        versicherungenBeleg.betrag = new BigDecimal("7.00");
+        versicherungenBeleg.kostenart = Kostenart.findById(VersicherungenBerechnung.KOSTENART_NAME);
+        versicherungenBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        versicherungenBeleg.persist();
+
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
         String protokoll = AbrechnungErstellenService.textAusBase64(ergebnis.protokolldatei());
@@ -431,6 +443,7 @@ class StrassenreinigungBerechnungTest {
         assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Grundsteuer-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Versicherungen-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
