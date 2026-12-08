@@ -18,10 +18,10 @@ class AbrechnungspruefungServiceTest {
     AbrechnungspruefungService service;
 
     @Test
-    void pruefungEnthaeltZehnPunkte() {
+    void pruefungEnthaeltElfPunkte() {
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertEquals(2025, ergebnis.jahr());
-        assertEquals(10, ergebnis.punkte().size());
+        assertEquals(11, ergebnis.punkte().size());
         assertEquals(
                 List.of(
                         AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR,
@@ -33,7 +33,8 @@ class AbrechnungspruefungServiceTest {
                         AbrechnungspruefungService.CODE_BELEGE_GUELTIG,
                         AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL,
-                        AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL),
+                        AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL),
                 ergebnis.punkte().stream().map(AbrechnungspruefungService.Pruefpunkt::code).toList());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
         assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
@@ -41,6 +42,7 @@ class AbrechnungspruefungServiceTest {
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ALLGEMEINSTROM_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_NIEDERSCHLAGSWASSER_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL).bestanden());
         assertFalse(ergebnis.abrechnungMoeglich());
     }
 
@@ -177,6 +179,43 @@ class AbrechnungspruefungServiceTest {
                 punkt(ergebnis, AbrechnungspruefungService.CODE_MUELLABFUHR_SCHLUESSEL);
         assertFalse(punkt.bestanden());
         assertTrue(punkt.hinweis().contains("VH-EG-9331 → Personen"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void strassenreinigungMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Strasse", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9340", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Strassenreinigung", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL).bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void strassenreinigungMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Strasse", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9341", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Strassenreinigung", Kostenschluessel.PERSONEN);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9341 → Personen"));
         assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
         assertFalse(ergebnis.abrechnungMoeglich());
     }
