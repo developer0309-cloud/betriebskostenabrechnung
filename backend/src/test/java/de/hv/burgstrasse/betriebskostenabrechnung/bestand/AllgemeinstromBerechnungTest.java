@@ -449,7 +449,7 @@ class AllgemeinstromBerechnungTest {
                 "VH-EG-9741", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
         zuordnung(vertrag, Kostenschluessel.WOHNFLAECHE);
         beleg(2025, "20.00");
-        // Einstieg ruft auch Niederschlagswasser auf — beide Kostenarten brauchen Umlage + Beleg
+        // Einstieg ruft auch Niederschlagswasser und Müllabfuhr auf — alle brauchen Umlage + Beleg
         MietvertragKostenartZuordnung niederschlag = new MietvertragKostenartZuordnung();
         niederschlag.mietvertrag = vertrag;
         niederschlag.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
@@ -461,6 +461,17 @@ class AllgemeinstromBerechnungTest {
         niederschlagBeleg.kostenart = Kostenart.findById(NiederschlagswasserBerechnung.KOSTENART_NAME);
         niederschlagBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         niederschlagBeleg.persist();
+        MietvertragKostenartZuordnung muell = new MietvertragKostenartZuordnung();
+        muell.mietvertrag = vertrag;
+        muell.kostenart = Kostenart.findById(MuellabfuhrBerechnung.KOSTENART_NAME);
+        muell.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        muell.persist();
+        Beleg muellBeleg = new Beleg();
+        muellBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        muellBeleg.betrag = new BigDecimal("12.00");
+        muellBeleg.kostenart = Kostenart.findById(MuellabfuhrBerechnung.KOSTENART_NAME);
+        muellBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        muellBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -473,6 +484,8 @@ class AllgemeinstromBerechnungTest {
         assertTrue(protokoll.contains("Allgemeinstrom-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("vorläufige Gesamtsumme Niederschlagswasser:"));
         assertTrue(protokoll.contains("Niederschlagswasser-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("vorläufige Gesamtsumme Müllabfuhr:"));
+        assertTrue(protokoll.contains("Müllabfuhr-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
