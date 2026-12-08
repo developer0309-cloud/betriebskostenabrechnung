@@ -54,6 +54,12 @@ public class AbrechnungErstellenService {
     @Inject
     GebaeudereinigungBerechnung gebaeudereinigungBerechnung;
 
+    @Inject
+    WartungRauchwarnmelderHhBerechnung wartungRauchwarnmelderHhBerechnung;
+
+    @Inject
+    WartungRauchwarnmelderVhBerechnung wartungRauchwarnmelderVhBerechnung;
+
     public Ergebnis erstellen(int jahr) {
         return erstellen(jahr, (protokoll, aktive) -> {
             allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive);
@@ -70,6 +76,10 @@ public class AbrechnungErstellenService {
             protokoll.zeile("Versicherungen-Berechnung abgeschlossen.");
             gebaeudereinigungBerechnung.berechnen(jahr, protokoll, aktive);
             protokoll.zeile("Gebäudereinigung-Berechnung abgeschlossen.");
+            wartungRauchwarnmelderHhBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen.");
+            wartungRauchwarnmelderVhBerechnung.berechnen(jahr, protokoll, aktive);
+            protokoll.zeile("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen.");
         });
     }
 

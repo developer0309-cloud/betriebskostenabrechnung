@@ -9,6 +9,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -30,12 +31,18 @@ public class AbrechnungspruefungService {
     static final String CODE_GRUNDSTEUER_SCHLUESSEL = "GRUNDSTEUER_SCHLUESSEL";
     static final String CODE_VERSICHERUNGEN_SCHLUESSEL = "VERSICHERUNGEN_SCHLUESSEL";
     static final String CODE_GEBAEUDEREINIGUNG_SCHLUESSEL = "GEBAEUDEREINIGUNG_SCHLUESSEL";
+    static final String CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL =
+            "WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL";
+    static final String CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL =
+            "WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
     static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
     static final String KOSTENART_STRASSENREINIGUNG = "Strassenreinigung";
     static final String KOSTENART_GRUNDSTEUER = "Grundsteuer";
     static final String KOSTENART_VERSICHERUNGEN = "Versicherungen";
     static final String KOSTENART_GEBAEUDEREINIGUNG = "Gebäudereinigung";
+    static final String KOSTENART_WARTUNG_RAUCHWARNMELDER_HH = "Wartung Rauchwarnmelder HH";
+    static final String KOSTENART_WARTUNG_RAUCHWARNMELDER_VH = "Wartung Rauchwarnmelder VH";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -185,6 +192,28 @@ public class AbrechnungspruefungService {
                 gebaeudereinigungSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeGebaeudereinigung)));
+
+        List<String> unzulaessigeWartungRwmHh =
+                wartungRauchwarnmelderHhMitFalschemSchluessel(vertraegeImJahr);
+        boolean wartungRwmHhSchluesselOk = unzulaessigeWartungRwmHh.isEmpty();
+        punkte.add(punkt(
+                CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL,
+                "Wartung-Rauchwarnmelder-HH-Umlagen nur Anzahl Rauchwarnmelder oder Wohnfläche",
+                wartungRwmHhSchluesselOk,
+                wartungRwmHhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeWartungRwmHh)));
+
+        List<String> unzulaessigeWartungRwmVh =
+                wartungRauchwarnmelderVhMitFalschemSchluessel(vertraegeImJahr);
+        boolean wartungRwmVhSchluesselOk = unzulaessigeWartungRwmVh.isEmpty();
+        punkte.add(punkt(
+                CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL,
+                "Wartung-Rauchwarnmelder-VH-Umlagen nur Anzahl Rauchwarnmelder oder Wohnfläche",
+                wartungRwmVhSchluesselOk,
+                wartungRwmVhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeWartungRwmVh)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -354,7 +383,8 @@ public class AbrechnungspruefungService {
      * Andere Umlagen bleiben unberührt; Verträge ohne Niederschlagswasser-Umlage gelten als ok.
      */
     static List<String> niederschlagswasserMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_NIEDERSCHLAGSWASSER);
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_NIEDERSCHLAGSWASSER, Kostenschluessel.MIETFLAECHE);
     }
 
     /**
@@ -362,7 +392,8 @@ public class AbrechnungspruefungService {
      * Andere Umlagen bleiben unberührt; Verträge ohne Müllabfuhr-Umlage gelten als ok.
      */
     static List<String> muellabfuhrMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_MUELLABFUHR);
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_MUELLABFUHR, Kostenschluessel.MIETFLAECHE);
     }
 
     /**
@@ -370,7 +401,8 @@ public class AbrechnungspruefungService {
      * Andere Umlagen bleiben unberührt; Verträge ohne Strassenreinigung-Umlage gelten als ok.
      */
     static List<String> strassenreinigungMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_STRASSENREINIGUNG);
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_STRASSENREINIGUNG, Kostenschluessel.MIETFLAECHE);
     }
 
     /**
@@ -378,7 +410,8 @@ public class AbrechnungspruefungService {
      * Andere Umlagen bleiben unberührt; Verträge ohne Grundsteuer-Umlage gelten als ok.
      */
     static List<String> grundsteuerMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_GRUNDSTEUER);
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_GRUNDSTEUER, Kostenschluessel.MIETFLAECHE);
     }
 
     /**
@@ -386,7 +419,34 @@ public class AbrechnungspruefungService {
      * Andere Umlagen bleiben unberührt; Verträge ohne Versicherungen-Umlage gelten als ok.
      */
     static List<String> versicherungenMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
-        return umlageMitFalschemSchluessel(vertraegeImJahr, KOSTENART_VERSICHERUNGEN);
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_VERSICHERUNGEN, Kostenschluessel.MIETFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Wartung Rauchwarnmelder HH sind nur Anzahl Rauchwarnmelder
+     * und Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> wartungRauchwarnmelderHhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr,
+                KOSTENART_WARTUNG_RAUCHWARNMELDER_HH,
+                Kostenschluessel.ANZAHL_RAUCHWARNMELDER,
+                Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Wartung Rauchwarnmelder VH sind nur Anzahl Rauchwarnmelder
+     * und Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> wartungRauchwarnmelderVhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr,
+                KOSTENART_WARTUNG_RAUCHWARNMELDER_VH,
+                Kostenschluessel.ANZAHL_RAUCHWARNMELDER,
+                Kostenschluessel.WOHNFLAECHE);
     }
 
     /**
@@ -408,17 +468,18 @@ public class AbrechnungspruefungService {
                 .toList();
     }
 
-    /** Nur {@link Kostenschluessel#MIETFLAECHE} ist für die genannte Kostenart erlaubt. */
+    /** Nur die angegebenen Kostenschlüssel sind für die genannte Kostenart erlaubt. */
     private static List<String> umlageMitFalschemSchluessel(
-            List<Mietvertrag> vertraegeImJahr, String kostenartName) {
+            List<Mietvertrag> vertraegeImJahr, String kostenartName, Kostenschluessel... erlaubt) {
         if (vertraegeImJahr.isEmpty()) {
             return List.of();
         }
+        var erlaubtSet = Set.of(erlaubt);
         var vertragIds = vertraegeImJahr.stream().map(vertrag -> vertrag.id).collect(Collectors.toSet());
         return MietvertragKostenartZuordnung.<MietvertragKostenartZuordnung>listAll().stream()
                 .filter(zeile -> vertragIds.contains(zeile.mietvertrag.id))
                 .filter(zeile -> kostenartName.equals(zeile.kostenart.name))
-                .filter(zeile -> zeile.kostenschluessel != Kostenschluessel.MIETFLAECHE)
+                .filter(zeile -> !erlaubtSet.contains(zeile.kostenschluessel))
                 .map(zeile -> zeile.mietvertrag.id + " → " + zeile.kostenschluessel.schluesselwert())
                 .sorted()
                 .toList();

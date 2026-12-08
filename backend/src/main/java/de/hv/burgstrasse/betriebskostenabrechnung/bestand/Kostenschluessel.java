@@ -10,6 +10,8 @@ public enum Kostenschluessel {
     WOHNFLAECHE("Wohnfläche", "Umlage nach Wohnfläche in Quadratmeter"),
     MIETFLAECHE("Mietfläche", "Umlage nach vermieteter Fläche in Quadratmeter"),
     WOHNEINHEIT("Wohneinheit", "Umlage nach Anzahl Wohneinheiten"),
+    ANZAHL_RAUCHWARNMELDER(
+            "Anzahl Rauchwarnmelder", "Umlage nach Anzahl der installierten Rauchwarnmelder"),
     DIREKT("direkt", "Direkte Kostenzuordnung"),
     PERSONEN("Personen", "Anzahl Personen");
 

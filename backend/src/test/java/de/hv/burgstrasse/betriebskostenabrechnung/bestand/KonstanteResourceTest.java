@@ -19,16 +19,22 @@ class KonstanteResourceTest {
                 .get("/api/konstanten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(3))
+                .body("", hasSize(5))
                 .body("[0].kuerzel", equalTo("LFl"))
                 .body("[0].beschreibung", equalTo("Liegenschaftsfläche"))
                 .body("[0].wert", equalTo(554.30f))
                 .body("[1].kuerzel", equalTo("MFl"))
                 .body("[1].beschreibung", equalTo("Mietfläche"))
                 .body("[1].wert", equalTo(554.30f))
-                .body("[2].kuerzel", equalTo("WFl"))
-                .body("[2].beschreibung", equalTo("Wohnfläche"))
-                .body("[2].wert", equalTo(508.18f));
+                .body("[2].kuerzel", equalTo("RWMHH"))
+                .body("[2].beschreibung", equalTo("Rauchwarnmelder Hinterhaus inklusive Treppenhaus"))
+                .body("[2].wert", equalTo(10.0f))
+                .body("[3].kuerzel", equalTo("RWMVH"))
+                .body("[3].beschreibung", equalTo("Rauchwarnmelder Vorderhaus inklusive Treppenhaus"))
+                .body("[3].wert", equalTo(14.0f))
+                .body("[4].kuerzel", equalTo("WFl"))
+                .body("[4].beschreibung", equalTo("Wohnfläche"))
+                .body("[4].wert", equalTo(508.18f));
     }
 
     private static String token() {

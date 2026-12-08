@@ -24,7 +24,7 @@ class AbrechnungspruefungResourceTest {
                 .statusCode(200)
                 .body("jahr", equalTo(1999))
                 .body("abrechnungMoeglich", equalTo(false))
-                .body("punkte", hasSize(14))
+                .body("punkte", hasSize(16))
                 .body("punkte.find { it.code == 'ABRECHNUNGSJAHR' }.bestanden", equalTo(false));
     }
 
@@ -39,7 +39,7 @@ class AbrechnungspruefungResourceTest {
                 .statusCode(200)
                 .body("jahr", equalTo(2025))
                 .body("abrechnungMoeglich", equalTo(false))
-                .body("punkte", hasSize(14))
+                .body("punkte", hasSize(16))
                 .body("punkte.code", hasItem("BELEGE"))
                 .body("punkte.code", hasItem("VERTRAEGE_OHNE_UEBERLAPPUNG"))
                 .body("punkte.code", hasItem("EINHEITEN_STAMMDATEN"))

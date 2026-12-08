@@ -18,10 +18,10 @@ class AbrechnungspruefungServiceTest {
     AbrechnungspruefungService service;
 
     @Test
-    void pruefungEnthaeltVierzehnPunkte() {
+    void pruefungEnthaeltSechzehnPunkte() {
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertEquals(2025, ergebnis.jahr());
-        assertEquals(14, ergebnis.punkte().size());
+        assertEquals(16, ergebnis.punkte().size());
         assertEquals(
                 List.of(
                         AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR,
@@ -37,7 +37,9 @@ class AbrechnungspruefungServiceTest {
                         AbrechnungspruefungService.CODE_STRASSENREINIGUNG_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_GRUNDSTEUER_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL,
-                        AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL),
+                        AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL),
                 ergebnis.punkte().stream().map(AbrechnungspruefungService.Pruefpunkt::code).toList());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
         assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
@@ -49,6 +51,10 @@ class AbrechnungspruefungServiceTest {
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GRUNDSTEUER_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL).bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL)
+                .bestanden());
         assertFalse(ergebnis.abrechnungMoeglich());
     }
 
@@ -390,6 +396,122 @@ class AbrechnungspruefungServiceTest {
                 punkt(ergebnis, AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL);
         assertFalse(punkt.bestanden());
         assertTrue(punkt.hinweis().contains("VH-EG-9371 → Personen"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderHhMitAnzahlBesteht() {
+        NatuerlichePerson person = person("Rwm", "HhOk");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9380", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(
+                vertrag,
+                "Wartung Rauchwarnmelder HH",
+                Kostenschluessel.ANZAHL_RAUCHWARNMELDER);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderVhMitAnzahlBesteht() {
+        NatuerlichePerson person = person("Rwm", "VhOk");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9381", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(
+                vertrag,
+                "Wartung Rauchwarnmelder VH",
+                Kostenschluessel.ANZAHL_RAUCHWARNMELDER);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderHhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Rwm", "HhWohn");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9384", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wartung Rauchwarnmelder HH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderVhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Rwm", "VhWohn");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9385", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wartung Rauchwarnmelder VH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderHhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Rwm", "HhFalsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9382", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wartung Rauchwarnmelder HH", Kostenschluessel.MIETFLAECHE);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9382 → Mietfläche"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void wartungRauchwarnmelderVhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Rwm", "VhFalsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9383", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wartung Rauchwarnmelder VH", Kostenschluessel.PERSONEN);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9383 → Personen"));
         assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
         assertFalse(ergebnis.abrechnungMoeglich());
     }

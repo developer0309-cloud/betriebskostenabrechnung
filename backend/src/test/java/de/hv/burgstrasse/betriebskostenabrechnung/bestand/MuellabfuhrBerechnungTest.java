@@ -441,6 +441,28 @@ class MuellabfuhrBerechnungTest {
         gebaeudereinigungBeleg.kostenart = Kostenart.findById(GebaeudereinigungBerechnung.KOSTENART_NAME);
         gebaeudereinigungBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         gebaeudereinigungBeleg.persist();
+        MietvertragKostenartZuordnung rwmHh = new MietvertragKostenartZuordnung();
+        rwmHh.mietvertrag = vertrag;
+        rwmHh.kostenart = Kostenart.findById(WartungRauchwarnmelderHhBerechnung.KOSTENART_NAME);
+        rwmHh.kostenschluessel = Kostenschluessel.ANZAHL_RAUCHWARNMELDER;
+        rwmHh.persist();
+        Beleg rwmHhBeleg = new Beleg();
+        rwmHhBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        rwmHhBeleg.betrag = new BigDecimal("5.00");
+        rwmHhBeleg.kostenart = Kostenart.findById(WartungRauchwarnmelderHhBerechnung.KOSTENART_NAME);
+        rwmHhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        rwmHhBeleg.persist();
+        MietvertragKostenartZuordnung rwmVh = new MietvertragKostenartZuordnung();
+        rwmVh.mietvertrag = vertrag;
+        rwmVh.kostenart = Kostenart.findById(WartungRauchwarnmelderVhBerechnung.KOSTENART_NAME);
+        rwmVh.kostenschluessel = Kostenschluessel.ANZAHL_RAUCHWARNMELDER;
+        rwmVh.persist();
+        Beleg rwmVhBeleg = new Beleg();
+        rwmVhBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        rwmVhBeleg.betrag = new BigDecimal("4.00");
+        rwmVhBeleg.kostenart = Kostenart.findById(WartungRauchwarnmelderVhBerechnung.KOSTENART_NAME);
+        rwmVhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        rwmVhBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -457,6 +479,8 @@ class MuellabfuhrBerechnungTest {
         assertTrue(protokoll.contains("Grundsteuer-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Versicherungen-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Gebäudereinigung-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {
