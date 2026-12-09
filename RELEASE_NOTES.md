@@ -2,6 +2,13 @@
 
 Versionierung nach SemVer.
 
+## 0.6.0
+
+- Kostenarten Wasserkosten/Abwasserkosten VH und HH inkl. Beschreibungen; Konstanten WFlVH und WFlHH.
+- Abrechnungsprüfung: Umlagen dieser Kostenarten nur Wohnfläche; Seed-Umlagen Vorderhaus.
+- Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
+- Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
+
 ## 0.5.0
 
 - Kompakte UI-Dichte (`compact.css`): verdichtete Schrift, Abstände und PrimeReact-Komponenten für ~1366px-Laptops; App-Shell nutzt CSS-Variablen.
