@@ -89,6 +89,26 @@ body {
   font-size: 0.9375rem;
 }
 
+/* Lange Kostenart-/Schlüssel-Beschreibungen in Umlage-Dropdowns umbrechen */
+.umlage-dropdown-panel {
+  max-width: 100%;
+}
+
+.umlage-dropdown-panel .p-dropdown-items .p-dropdown-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  align-items: flex-start;
+  line-height: 1.35;
+}
+
+.umlage-dropdown-option {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 .p-inputnumber-button {
   width: 2.25rem;
 }

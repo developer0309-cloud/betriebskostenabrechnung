@@ -194,7 +194,9 @@ class WasserkostenVhBerechnungTest {
         assertTrue(protokoll.contains("vorläufige Gesamtsumme Wasserkosten VH:"));
         assertTrue(protokoll.contains("Korrekturfaktor Wasserkosten VH:"));
         assertTrue(protokoll.contains("finale Gesamtsumme Wasserkosten VH:"));
+        assertTrue(protokoll.contains("Wasserkosten HH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wasserkosten VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Abwasserkosten HH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Abwasserkosten VH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen."));
     }
@@ -222,14 +224,24 @@ class WasserkostenVhBerechnungTest {
                 "9.00");
         zuordnungMit(
                 vertrag,
-                WasserkostenVhBerechnung.KOSTENART_NAME,
+                WasserkostenHhBerechnung.KOSTENART_NAME,
                 Kostenschluessel.WOHNFLAECHE,
                 "10.00");
         zuordnungMit(
                 vertrag,
-                AbwasserkostenVhBerechnung.KOSTENART_NAME,
+                AbwasserkostenHhBerechnung.KOSTENART_NAME,
                 Kostenschluessel.WOHNFLAECHE,
                 "11.00");
+        zuordnungMit(
+                vertrag,
+                WasserkostenVhBerechnung.KOSTENART_NAME,
+                Kostenschluessel.WOHNFLAECHE,
+                "12.00");
+        zuordnungMit(
+                vertrag,
+                AbwasserkostenVhBerechnung.KOSTENART_NAME,
+                Kostenschluessel.WOHNFLAECHE,
+                "13.00");
     }
 
     private static void zuordnungMit(
