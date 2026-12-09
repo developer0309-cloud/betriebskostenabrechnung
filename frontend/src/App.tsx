@@ -20,10 +20,40 @@ type Seite = "personen" | "mieter" | "vertraege" | "vorauszahlungen" | "einheite
 
 /** Fachstatus der Abrechnungserstellung; Dateien sind Base64 (Protokoll UTF-8, PDF-Bytes). */
 type AbrechnungErstellenStatus = "OK" | "Error";
+type AbrechnungZeitraum = { von: string; bis: string };
+type AbrechnungKostenartUmlage = {
+  kostenart: string;
+  umlageschluessel: string;
+  individuelleBezugsgröße: number;
+  abrechnungsdauer: number;
+  gesamtbezugsgröße: number;
+  abrechnungsjahrdauer: number;
+  belegbetrag: number;
+  vorlaeufigerKostenanteil: number;
+  vorlaeufigeGesamtsumme: number;
+  korrekturfaktor: number;
+  finalerKostenanteil: number;
+};
+type AbrechnungVertrag = {
+  mietvertragId: string;
+  mieter?: string | null;
+  mieteinheit?: string | null;
+  vorauszahlung?: number | null;
+  kostenarten: AbrechnungKostenartUmlage[];
+};
+type Abrechnungsdaten = {
+  abrechnungsjahr: number;
+  zeitraum: AbrechnungZeitraum;
+  jahresdauer: number;
+  umlagenNachKostenart: Record<string, number>;
+  umgelegtNachKostenart: Record<string, number>;
+  vertraege: AbrechnungVertrag[];
+};
 type AbrechnungErstellenErgebnis = {
   status: AbrechnungErstellenStatus;
   protokolldatei: string;
   abrechnungsdatei: string | null;
+  abrechnungsdaten?: Abrechnungsdaten;
 };
 
 type NavEintrag = { seite: Seite; kurz: string; voll: string };
@@ -1213,6 +1243,10 @@ function AbrechnungErgebnisSeite({
   const abrechnungsdateiInhalt = abrechnungsdateiInhaltAus(ergebnis.abrechnungsdatei);
   const downloadMoeglich = erfolgreich && abrechnungsdateiInhalt != null;
   const protokolllinien = protokolllinienAusBase64(ergebnis.protokolldatei);
+  const abrechnungsdatenJson =
+    ergebnis.abrechnungsdaten == null
+      ? ""
+      : JSON.stringify(ergebnis.abrechnungsdaten, null, 2);
 
   return (
     <section>
@@ -1247,7 +1281,7 @@ function AbrechnungErgebnisSeite({
           border: "1px solid var(--surface-border)",
           borderRadius: "var(--border-radius)",
           marginTop: 0,
-          marginBottom: 0,
+          marginBottom: "var(--app-section-gap)",
           whiteSpace: "pre"
         }}
       >
@@ -1269,6 +1303,31 @@ function AbrechnungErgebnisSeite({
           </div>
         ))}
       </pre>
+      <h3 style={{ fontSize: "1.1rem", marginTop: 0, marginBottom: "0.5rem" }}>Abrechnungsdaten</h3>
+      <textarea
+        readOnly
+        value={abrechnungsdatenJson}
+        aria-label="Abrechnungsdaten als JSON"
+        style={{
+          ...volleBreite,
+          display: "block",
+          boxSizing: "border-box",
+          minHeight: "16rem",
+          maxHeight: "24rem",
+          resize: "vertical",
+          overflow: "auto",
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+          fontSize: "0.875rem",
+          lineHeight: 1.45,
+          padding: "0.75rem 1rem",
+          background: "var(--surface-ground)",
+          border: "1px solid var(--surface-border)",
+          borderRadius: "var(--border-radius)",
+          marginTop: 0,
+          marginBottom: 0,
+          color: "inherit"
+        }}
+      />
     </section>
   );
 }

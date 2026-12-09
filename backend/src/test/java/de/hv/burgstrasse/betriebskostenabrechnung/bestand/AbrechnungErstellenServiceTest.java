@@ -36,7 +36,8 @@ class AbrechnungErstellenServiceTest {
     void erstellenMitStubCallbackLiefertOkMitStubPdfUndProtokollinhalt() {
         AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(
                 2025,
-                (protokoll, aktive) -> protokoll.zeile("Kalenderjahr 2025 — Stub-Kostenartenlauf"));
+                (protokoll, aktive, daten) ->
+                        protokoll.zeile("Kalenderjahr 2025 — Stub-Kostenartenlauf"));
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
         assertNotNull(ergebnis.protokolldatei());
         assertNotNull(ergebnis.abrechnungsdatei());
@@ -53,7 +54,7 @@ class AbrechnungErstellenServiceTest {
     void erstellenBeiFehlerLiefertErrorOhnePdfMitFehlergrundImProtokoll() {
         AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(
                 2025,
-                (protokoll, aktive) -> {
+                (protokoll, aktive, daten) -> {
                     protokoll.zeile("Vor dem Fehler");
                     throw new IllegalStateException("Subroutine fehlgeschlagen");
                 });

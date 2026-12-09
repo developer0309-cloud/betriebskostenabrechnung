@@ -27,9 +27,9 @@ import java.util.stream.Collectors;
  *
  * <p>Korrektur: {@code korrekturfaktor = Belegbetrag / vorläufige Gesamtsumme}.
  * Die vorläufigen Kostenanteile bleiben unverändert; separat gilt
- * {@code finaler Anteil = vorläufiger Anteil × Korrekturfaktor}, buchhalterisch auf
- * {@link #FINAL_ANTEIL_SKALA} Nachkommastellen mit {@link RoundingMode#HALF_UP}
- * (3. Nachkommastelle entscheidet: {@code >= 5} auf, {@code < 5} ab).
+ * {@code finaler Anteil = vorläufiger Anteil × Korrekturfaktor}, auf
+ * {@link #FINAL_ANTEIL_SKALA} Nachkommastellen abgeschnitten ({@link RoundingMode#DOWN},
+ * nicht kaufmännisch gerundet). Zwischenschritte ohne Rundung auf Cent.
  */
 @ApplicationScoped
 public class StrassenreinigungBerechnung {
@@ -44,7 +44,7 @@ public class StrassenreinigungBerechnung {
     /** Rechengenauigkeit der vorläufigen Anteile und des Korrekturfaktors. */
     static final int ANTEIL_SKALA = 10;
 
-    /** Buchhalterische Genauigkeit der finalen Kostenanteile (EUR-Cent). */
+    /** Finale Kostenanteile: 2 Nachkommastellen abschneiden (truncate). */
     static final int FINAL_ANTEIL_SKALA = 2;
 
     /**
@@ -52,6 +52,11 @@ public class StrassenreinigungBerechnung {
      *     sortiert von der Einstiegsfunktion der Abrechnungserstellung)
      */
     public void berechnen(int jahr, Protokoll protokoll, List<Mietvertrag> aktiveImJahr) {
+        berechnen(jahr, protokoll, aktiveImJahr, new Abrechnungsdaten(jahr));
+    }
+
+    public void berechnen(
+            int jahr, Protokoll protokoll, List<Mietvertrag> aktiveImJahr, Abrechnungsdaten daten) {
         protokoll.zeile("Kalenderjahr %d — Berechnung Strassenreinigung", jahr);
         Abrechnungsjahrzeitraum zeitraum = Abrechnungsjahrzeitraum.aus(jahr);
         Abrechnungsjahrdauer jahresdauer = zeitraum.dauer();
@@ -75,6 +80,7 @@ public class StrassenreinigungBerechnung {
                 jahr, relevante.size());
 
         List<BigDecimal> vorlaeufigeAnteile = new ArrayList<>(relevante.size());
+        List<BigDecimal> gesamtgroessen = new ArrayList<>(relevante.size());
         BigDecimal vorlaeufigeGesamtsumme = BigDecimal.ZERO;
         for (RelevanterVertrag eintrag : relevante) {
             BigDecimal gesamtgroesse = FlaechenGesamtbezugsgröße.fuer(eintrag.schluessel());
@@ -111,6 +117,7 @@ public class StrassenreinigungBerechnung {
                     vorlaeufigerAnteil.toPlainString());
 
             vorlaeufigeAnteile.add(vorlaeufigerAnteil);
+            gesamtgroessen.add(gesamtgroesse);
             vorlaeufigeGesamtsumme = vorlaeufigeGesamtsumme.add(vorlaeufigerAnteil);
         }
 
@@ -133,7 +140,7 @@ public class StrassenreinigungBerechnung {
             BigDecimal vorlaeufigerAnteil = vorlaeufigeAnteile.get(i);
             BigDecimal finalerAnteil = vorlaeufigerAnteil
                     .multiply(korrekturfaktor)
-                    .setScale(FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+                    .setScale(FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
             protokoll.zeile(
                     "MV %s — vorläufiger Kostenanteil: %s, Korrekturfaktor: %s,"
                             + " finaler Kostenanteil: %s",
@@ -141,6 +148,21 @@ public class StrassenreinigungBerechnung {
                     vorlaeufigerAnteil.toPlainString(),
                     korrekturfaktor.toPlainString(),
                     finalerAnteil.toPlainString());
+            daten.erfasse(
+                    KOSTENART_NAME,
+                    eintrag.vertrag().id,
+                    mieterName(eintrag.vertrag().mieter),
+                    Abrechnungsdaten.mieteinheitLabel(eintrag.vertrag()),
+                    eintrag.schluessel().schluesselwert(),
+                    eintrag.individuelleBezugsgröße(),
+                    eintrag.abrechnungsdauer().tage(),
+                    gesamtgroessen.get(i),
+                    jahresdauer.tage(),
+                    betrag,
+                    vorlaeufigerAnteil,
+                    vorlaeufigeGesamtsumme,
+                    korrekturfaktor,
+                    finalerAnteil);
             finaleGesamtsumme = finaleGesamtsumme.add(finalerAnteil);
         }
 

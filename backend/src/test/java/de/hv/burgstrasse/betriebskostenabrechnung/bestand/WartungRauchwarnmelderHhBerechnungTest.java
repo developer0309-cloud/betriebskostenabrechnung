@@ -122,10 +122,8 @@ class WartungRauchwarnmelderHhBerechnungTest {
 
         BigDecimal faktor = betrag.divide(
                 summe, WartungRauchwarnmelderHhBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains(
                 "Korrekturfaktor Wartung Rauchwarnmelder HH: " + faktor.toPlainString()));
         assertTrue(text.contains("finaler Kostenanteil: " + finalA.toPlainString()));
@@ -197,10 +195,8 @@ class WartungRauchwarnmelderHhBerechnungTest {
         BigDecimal summe = anteilA.add(anteilB);
         BigDecimal faktor = betrag.divide(
                 summe, WartungRauchwarnmelderHhBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(WartungRauchwarnmelderHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
 
         assertTrue(text.contains("Umlagenschlüssel: Wohnfläche"));
         assertTrue(text.contains("individuelle Bezugsgröße: 45.75"));

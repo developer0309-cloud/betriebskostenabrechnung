@@ -114,10 +114,8 @@ class WasserkostenVhBerechnungTest {
 
         BigDecimal faktor = betrag.divide(
                 summe, WasserkostenVhBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                WasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                WasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(WasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(WasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Wasserkosten VH: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "finale Gesamtsumme Wasserkosten VH: "

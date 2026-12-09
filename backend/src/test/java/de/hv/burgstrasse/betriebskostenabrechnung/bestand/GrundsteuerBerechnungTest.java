@@ -151,10 +151,8 @@ class GrundsteuerBerechnungTest {
                 "vorläufige Gesamtsumme Grundsteuer: " + summe.toPlainString() + " EUR"));
 
         BigDecimal faktor = betrag.divide(summe, GrundsteuerBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Grundsteuer: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "MV VH-EG-9911 — vorläufiger Kostenanteil: "
@@ -211,10 +209,8 @@ class GrundsteuerBerechnungTest {
         BigDecimal summe = anteilA.add(anteilB);
         BigDecimal faktor = new BigDecimal("129.90")
                 .divide(summe, GrundsteuerBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
 
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
@@ -250,19 +246,19 @@ class GrundsteuerBerechnungTest {
     }
 
     @Test
-    void finalerAnteilRundetBuchhalterischHalfUpAufZweiStellen() {
+    void finalerAnteilSchneidetAufZweiStellenAb() {
         assertEquals(2, GrundsteuerBerechnung.FINAL_ANTEIL_SKALA);
-        // 3. Nachkommastelle entscheidet: < 5 ab, >= 5 auf
+        // Abschneiden (truncate), keine kaufmännische Rundung
         assertEquals(
                 0,
                 new BigDecimal("12.344")
-                        .setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
+                        .setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
                         .compareTo(new BigDecimal("12.34")));
         assertEquals(
                 0,
                 new BigDecimal("12.345")
-                        .setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
-                        .compareTo(new BigDecimal("12.35")));
+                        .setScale(GrundsteuerBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
+                        .compareTo(new BigDecimal("12.34")));
     }
 
     @Test

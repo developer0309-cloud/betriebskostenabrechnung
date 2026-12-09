@@ -249,6 +249,10 @@ Noch nicht genannt und deshalb ohne konkreten Inhalt:
 - Aussteller und Leistungszeitraum der Belege
 - Konkrete Jahre und Beträge der Betriebskostenvorauszahlungen
 
+## Abrechnungsdaten (transient)
+
+Beim Erstellen der Abrechnung werden die berechneten Umlagen transient gesammelt (nicht persistiert, JSON-serialisierbar). Root: Abrechnungsjahr, Zeitraum, Jahresdauer; Summen `umlagenNachKostenart` (Belegbeträge) und `umgelegtNachKostenart` (finale Anteile); Liste `vertraege` mit Mietvertrag-ID, optionalen Labels (Mieter, Mieteinheit) und `vorauszahlung` (Betriebskostenvorauszahlung des Mieters für das Abrechnungsjahr, sonst leer). Je Vertrag und umgelegter Kostenart: Umlageschlüssel, individuelle Bezugsgröße, Abrechnungsdauer, Gesamtbezugsgröße, Abrechnungsjahrdauer, Belegbetrag, vorläufiger Kostenanteil, vorläufige Gesamtsumme, Korrekturfaktor und finaler Kostenanteil.
+
 ## Prüfung vor Abrechnungserstellung
 
 Vor der Erstellung der Abrechnung prüft die Anwendung die Datengrundlage für ein Abrechnungsjahr. Das Ergebnis listet Prüfpunkte mit bestanden/nicht bestanden und den Gesamtstatus „Abrechnung kann erstellt werden: ja/nein“. Abrechnung ist nur möglich, wenn alle Punkte bestanden sind. Zusätzlich listet das Ergebnis alle Mietverträge, die das Kalenderjahr schneiden oder berühren (Mieter, Mieteinheit, von, bis).
