@@ -18,10 +18,10 @@ class AbrechnungspruefungServiceTest {
     AbrechnungspruefungService service;
 
     @Test
-    void pruefungEnthaeltSechzehnPunkte() {
+    void pruefungEnthaeltZwanzigPunkte() {
         AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
         assertEquals(2025, ergebnis.jahr());
-        assertEquals(16, ergebnis.punkte().size());
+        assertEquals(20, ergebnis.punkte().size());
         assertEquals(
                 List.of(
                         AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR,
@@ -39,7 +39,11 @@ class AbrechnungspruefungServiceTest {
                         AbrechnungspruefungService.CODE_VERSICHERUNGEN_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_GEBAEUDEREINIGUNG_SCHLUESSEL,
                         AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL,
-                        AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL),
+                        AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_WASSERKOSTEN_HH_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_ABWASSERKOSTEN_HH_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_WASSERKOSTEN_VH_SCHLUESSEL,
+                        AbrechnungspruefungService.CODE_ABWASSERKOSTEN_VH_SCHLUESSEL),
                 ergebnis.punkte().stream().map(AbrechnungspruefungService.Pruefpunkt::code).toList());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABRECHNUNGSJAHR).bestanden());
         assertFalse(punkt(ergebnis, AbrechnungspruefungService.CODE_BELEGE).bestanden());
@@ -55,6 +59,10 @@ class AbrechnungspruefungServiceTest {
                 .bestanden());
         assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL)
                 .bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_HH_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_HH_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_VH_SCHLUESSEL).bestanden());
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_VH_SCHLUESSEL).bestanden());
         assertFalse(ergebnis.abrechnungMoeglich());
     }
 
@@ -512,6 +520,158 @@ class AbrechnungspruefungServiceTest {
                 punkt(ergebnis, AbrechnungspruefungService.CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL);
         assertFalse(punkt.bestanden());
         assertTrue(punkt.hinweis().contains("VH-EG-9383 → Personen"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void wasserkostenHhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("WasHh", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "HH-1.OG-9394", 7L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wasserkosten HH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_HH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wasserkostenHhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("WasHh", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "HH-1.OG-9395", 7L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wasserkosten HH", Kostenschluessel.MIETFLAECHE);
+        zuordnung(vertrag, "BetriebsstromHzHH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_HH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("HH-1.OG-9395 → Mietfläche"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzHH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void abwasserkostenHhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("AbwHh", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "HH-1.OG-9396", 7L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Abwasserkosten HH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_HH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void abwasserkostenHhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("AbwHh", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "HH-1.OG-9397", 7L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Abwasserkosten HH", Kostenschluessel.PERSONEN);
+        zuordnung(vertrag, "BetriebsstromHzHH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_HH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("HH-1.OG-9397 → Personen"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzHH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void wasserkostenVhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Was", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9390", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wasserkosten VH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_VH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void wasserkostenVhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Was", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9391", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Wasserkosten VH", Kostenschluessel.MIETFLAECHE);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_WASSERKOSTEN_VH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9391 → Mietfläche"));
+        assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
+        assertFalse(ergebnis.abrechnungMoeglich());
+    }
+
+    @Test
+    @TestTransaction
+    void abwasserkostenVhMitWohnflaecheBesteht() {
+        NatuerlichePerson person = person("Abw", "Ok");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9392", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Abwasserkosten VH", Kostenschluessel.WOHNFLAECHE);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        assertTrue(punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_VH_SCHLUESSEL)
+                .bestanden());
+        assertTrue(ergebnis.abrechnungMoeglich(), () -> ergebnis.punkte().toString());
+    }
+
+    @Test
+    @TestTransaction
+    void abwasserkostenVhMitUnzulaessigemSchluesselScheitert() {
+        NatuerlichePerson person = person("Abw", "Falsch");
+        Mieter mieter = mieter(person);
+        Mietvertrag vertrag = vertrag(
+                "VH-EG-9393", 1L, mieter, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31));
+        zuordnung(vertrag, "Allgemeinstrom", Kostenschluessel.WOHNFLAECHE);
+        zuordnung(vertrag, "Abwasserkosten VH", Kostenschluessel.PERSONEN);
+        zuordnung(vertrag, "BetriebsstromHzVH", Kostenschluessel.DIREKT);
+        beleg(2025, "1.00", "Allgemeinstrom", Kostenkennzeichen.INDIREKT, null);
+
+        AbrechnungspruefungService.Ergebnis ergebnis = service.pruefen(2025);
+        AbrechnungspruefungService.Pruefpunkt punkt =
+                punkt(ergebnis, AbrechnungspruefungService.CODE_ABWASSERKOSTEN_VH_SCHLUESSEL);
+        assertFalse(punkt.bestanden());
+        assertTrue(punkt.hinweis().contains("VH-EG-9393 → Personen"));
         assertFalse(punkt.hinweis().contains("BetriebsstromHzVH"));
         assertFalse(ergebnis.abrechnungMoeglich());
     }

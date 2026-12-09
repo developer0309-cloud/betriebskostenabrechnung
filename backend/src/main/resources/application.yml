@@ -33,7 +33,7 @@ quarkus:
       direct-forwarding: true
   application:
     name: betriebskostenabrechnung
-    version: "0.5.0"
+    version: "0.6.0"
   datasource:
     db-kind: h2
     jdbc:

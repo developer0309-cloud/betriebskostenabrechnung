@@ -882,7 +882,12 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
                 options={freieKostenarten}
                 optionValue="name"
                 optionLabel="name"
-                itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
+                panelClassName="umlage-dropdown-panel"
+                itemTemplate={(art: Kostenart) => (
+                  <span className="umlage-dropdown-option">
+                    {art.name} · {art.beschreibung}
+                  </span>
+                )}
                 valueTemplate={(art: Kostenart | null) => art ? art.name : (freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart")}
                 onChange={(e) => setUmlageKostenart(e.value)}
                 placeholder={freieKostenarten.length === 0 ? "Keine freien Kostenarten" : "Kostenart"}
@@ -896,7 +901,12 @@ function Vertraege({ onFehler }: { onFehler: (meldung: string | null) => void })
                 options={schluessel}
                 optionValue="schluesselwert"
                 optionLabel="schluesselwert"
-                itemTemplate={(eintrag: Kostenschluessel) => `${eintrag.schluesselwert} · ${eintrag.beschreibung}`}
+                panelClassName="umlage-dropdown-panel"
+                itemTemplate={(eintrag: Kostenschluessel) => (
+                  <span className="umlage-dropdown-option">
+                    {eintrag.schluesselwert} · {eintrag.beschreibung}
+                  </span>
+                )}
                 valueTemplate={(eintrag: Kostenschluessel | null) => eintrag ? eintrag.schluesselwert : "Kostenschlüssel"}
                 onChange={(e) => setUmlageSchluessel(e.value)}
                 placeholder="Kostenschlüssel"

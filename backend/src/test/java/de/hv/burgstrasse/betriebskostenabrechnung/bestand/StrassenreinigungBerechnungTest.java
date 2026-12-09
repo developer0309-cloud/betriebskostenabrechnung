@@ -463,6 +463,50 @@ class StrassenreinigungBerechnungTest {
         rwmVhBeleg.kostenart = Kostenart.findById(WartungRauchwarnmelderVhBerechnung.KOSTENART_NAME);
         rwmVhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         rwmVhBeleg.persist();
+        MietvertragKostenartZuordnung wasserHh = new MietvertragKostenartZuordnung();
+        wasserHh.mietvertrag = vertrag;
+        wasserHh.kostenart = Kostenart.findById(WasserkostenHhBerechnung.KOSTENART_NAME);
+        wasserHh.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        wasserHh.persist();
+        Beleg wasserHhBeleg = new Beleg();
+        wasserHhBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        wasserHhBeleg.betrag = new BigDecimal("9.50");
+        wasserHhBeleg.kostenart = Kostenart.findById(WasserkostenHhBerechnung.KOSTENART_NAME);
+        wasserHhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        wasserHhBeleg.persist();
+        MietvertragKostenartZuordnung wasser = new MietvertragKostenartZuordnung();
+        wasser.mietvertrag = vertrag;
+        wasser.kostenart = Kostenart.findById(WasserkostenVhBerechnung.KOSTENART_NAME);
+        wasser.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        wasser.persist();
+        Beleg wasserBeleg = new Beleg();
+        wasserBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        wasserBeleg.betrag = new BigDecimal("2.50");
+        wasserBeleg.kostenart = Kostenart.findById(WasserkostenVhBerechnung.KOSTENART_NAME);
+        wasserBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        wasserBeleg.persist();
+        MietvertragKostenartZuordnung abwasserHh = new MietvertragKostenartZuordnung();
+        abwasserHh.mietvertrag = vertrag;
+        abwasserHh.kostenart = Kostenart.findById(AbwasserkostenHhBerechnung.KOSTENART_NAME);
+        abwasserHh.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        abwasserHh.persist();
+        Beleg abwasserHhBeleg = new Beleg();
+        abwasserHhBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        abwasserHhBeleg.betrag = new BigDecimal("9.75");
+        abwasserHhBeleg.kostenart = Kostenart.findById(AbwasserkostenHhBerechnung.KOSTENART_NAME);
+        abwasserHhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        abwasserHhBeleg.persist();
+        MietvertragKostenartZuordnung abwasser = new MietvertragKostenartZuordnung();
+        abwasser.mietvertrag = vertrag;
+        abwasser.kostenart = Kostenart.findById(AbwasserkostenVhBerechnung.KOSTENART_NAME);
+        abwasser.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        abwasser.persist();
+        Beleg abwasserBeleg = new Beleg();
+        abwasserBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        abwasserBeleg.betrag = new BigDecimal("3.00");
+        abwasserBeleg.kostenart = Kostenart.findById(AbwasserkostenVhBerechnung.KOSTENART_NAME);
+        abwasserBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        abwasserBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -481,6 +525,10 @@ class StrassenreinigungBerechnungTest {
         assertTrue(protokoll.contains("Gebäudereinigung-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wasserkosten HH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wasserkosten VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Abwasserkosten HH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Abwasserkosten VH-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {

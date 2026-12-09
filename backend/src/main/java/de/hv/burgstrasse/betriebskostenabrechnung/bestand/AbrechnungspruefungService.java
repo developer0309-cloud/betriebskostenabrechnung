@@ -35,6 +35,10 @@ public class AbrechnungspruefungService {
             "WARTUNG_RAUCHWARNMELDER_HH_SCHLUESSEL";
     static final String CODE_WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL =
             "WARTUNG_RAUCHWARNMELDER_VH_SCHLUESSEL";
+    static final String CODE_WASSERKOSTEN_HH_SCHLUESSEL = "WASSERKOSTEN_HH_SCHLUESSEL";
+    static final String CODE_ABWASSERKOSTEN_HH_SCHLUESSEL = "ABWASSERKOSTEN_HH_SCHLUESSEL";
+    static final String CODE_WASSERKOSTEN_VH_SCHLUESSEL = "WASSERKOSTEN_VH_SCHLUESSEL";
+    static final String CODE_ABWASSERKOSTEN_VH_SCHLUESSEL = "ABWASSERKOSTEN_VH_SCHLUESSEL";
     static final String KOSTENART_NIEDERSCHLAGSWASSER = "Niederschlagswasser";
     static final String KOSTENART_MUELLABFUHR = "Müllabfuhr";
     static final String KOSTENART_STRASSENREINIGUNG = "Strassenreinigung";
@@ -43,6 +47,10 @@ public class AbrechnungspruefungService {
     static final String KOSTENART_GEBAEUDEREINIGUNG = "Gebäudereinigung";
     static final String KOSTENART_WARTUNG_RAUCHWARNMELDER_HH = "Wartung Rauchwarnmelder HH";
     static final String KOSTENART_WARTUNG_RAUCHWARNMELDER_VH = "Wartung Rauchwarnmelder VH";
+    static final String KOSTENART_WASSERKOSTEN_HH = "Wasserkosten HH";
+    static final String KOSTENART_ABWASSERKOSTEN_HH = "Abwasserkosten HH";
+    static final String KOSTENART_WASSERKOSTEN_VH = "Wasserkosten VH";
+    static final String KOSTENART_ABWASSERKOSTEN_VH = "Abwasserkosten VH";
 
     public Ergebnis pruefen(int jahr) {
         List<Pruefpunkt> punkte = new ArrayList<>();
@@ -214,6 +222,50 @@ public class AbrechnungspruefungService {
                 wartungRwmVhSchluesselOk
                         ? null
                         : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeWartungRwmVh)));
+
+        List<String> unzulaessigeWasserkostenHh =
+                wasserkostenHhMitFalschemSchluessel(vertraegeImJahr);
+        boolean wasserkostenHhSchluesselOk = unzulaessigeWasserkostenHh.isEmpty();
+        punkte.add(punkt(
+                CODE_WASSERKOSTEN_HH_SCHLUESSEL,
+                "Wasserkosten-HH-Umlagen nur Wohnfläche",
+                wasserkostenHhSchluesselOk,
+                wasserkostenHhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeWasserkostenHh)));
+
+        List<String> unzulaessigeAbwasserkostenHh =
+                abwasserkostenHhMitFalschemSchluessel(vertraegeImJahr);
+        boolean abwasserkostenHhSchluesselOk = unzulaessigeAbwasserkostenHh.isEmpty();
+        punkte.add(punkt(
+                CODE_ABWASSERKOSTEN_HH_SCHLUESSEL,
+                "Abwasserkosten-HH-Umlagen nur Wohnfläche",
+                abwasserkostenHhSchluesselOk,
+                abwasserkostenHhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeAbwasserkostenHh)));
+
+        List<String> unzulaessigeWasserkostenVh =
+                wasserkostenVhMitFalschemSchluessel(vertraegeImJahr);
+        boolean wasserkostenVhSchluesselOk = unzulaessigeWasserkostenVh.isEmpty();
+        punkte.add(punkt(
+                CODE_WASSERKOSTEN_VH_SCHLUESSEL,
+                "Wasserkosten-VH-Umlagen nur Wohnfläche",
+                wasserkostenVhSchluesselOk,
+                wasserkostenVhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeWasserkostenVh)));
+
+        List<String> unzulaessigeAbwasserkostenVh =
+                abwasserkostenVhMitFalschemSchluessel(vertraegeImJahr);
+        boolean abwasserkostenVhSchluesselOk = unzulaessigeAbwasserkostenVh.isEmpty();
+        punkte.add(punkt(
+                CODE_ABWASSERKOSTEN_VH_SCHLUESSEL,
+                "Abwasserkosten-VH-Umlagen nur Wohnfläche",
+                abwasserkostenVhSchluesselOk,
+                abwasserkostenVhSchluesselOk
+                        ? null
+                        : "Unzulässige Schlüssel: " + String.join("; ", unzulaessigeAbwasserkostenVh)));
 
         List<RelevanterMietvertrag> relevante = vertraegeImJahr.stream()
                 .map(RelevanterMietvertrag::von)
@@ -447,6 +499,42 @@ public class AbrechnungspruefungService {
                 KOSTENART_WARTUNG_RAUCHWARNMELDER_VH,
                 Kostenschluessel.ANZAHL_RAUCHWARNMELDER,
                 Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Wasserkosten HH ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> wasserkostenHhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_WASSERKOSTEN_HH, Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Abwasserkosten HH ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> abwasserkostenHhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_ABWASSERKOSTEN_HH, Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Wasserkosten VH ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> wasserkostenVhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_WASSERKOSTEN_VH, Kostenschluessel.WOHNFLAECHE);
+    }
+
+    /**
+     * Für aktive Verträge mit Umlage Abwasserkosten VH ist nur Wohnfläche erlaubt.
+     * Andere Umlagen bleiben unberührt; Verträge ohne diese Umlage gelten als ok.
+     */
+    static List<String> abwasserkostenVhMitFalschemSchluessel(List<Mietvertrag> vertraegeImJahr) {
+        return umlageMitFalschemSchluessel(
+                vertraegeImJahr, KOSTENART_ABWASSERKOSTEN_VH, Kostenschluessel.WOHNFLAECHE);
     }
 
     /**
