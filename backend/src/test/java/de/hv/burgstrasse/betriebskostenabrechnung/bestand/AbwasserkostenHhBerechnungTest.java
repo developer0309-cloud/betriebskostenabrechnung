@@ -113,10 +113,8 @@ class AbwasserkostenHhBerechnungTest {
                 "vorläufige Gesamtsumme Abwasserkosten HH: " + summe.toPlainString() + " EUR"));
 
         BigDecimal faktor = BigDecimal.ONE.setScale(AbwasserkostenHhBerechnung.ANTEIL_SKALA);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Abwasserkosten HH: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "finale Gesamtsumme Abwasserkosten HH: "

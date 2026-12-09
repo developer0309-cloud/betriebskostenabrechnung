@@ -5,10 +5,10 @@ import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
-import java.util.function.BiConsumer;
 
 /**
- * Stub: erstellt noch keine echte Abrechnung, liefert aber Protokoll und Platzhalter-PDF.
+ * Stub: erstellt noch keine echte Abrechnung, liefert aber Protokoll, Abrechnungsdaten und
+ * Platzhalter-PDF.
  */
 @ApplicationScoped
 public class AbrechnungErstellenService {
@@ -73,52 +73,54 @@ public class AbrechnungErstellenService {
     AbwasserkostenVhBerechnung abwasserkostenVhBerechnung;
 
     public Ergebnis erstellen(int jahr) {
-        return erstellen(jahr, (protokoll, aktive) -> {
-            allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive);
+        return erstellen(jahr, (protokoll, aktive, daten) -> {
+            allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Allgemeinstrom-Berechnung abgeschlossen.");
-            niederschlagswasserBerechnung.berechnen(jahr, protokoll, aktive);
+            niederschlagswasserBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Niederschlagswasser-Berechnung abgeschlossen.");
-            muellabfuhrBerechnung.berechnen(jahr, protokoll, aktive);
+            muellabfuhrBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Müllabfuhr-Berechnung abgeschlossen.");
-            strassenreinigungBerechnung.berechnen(jahr, protokoll, aktive);
+            strassenreinigungBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Strassenreinigung-Berechnung abgeschlossen.");
-            grundsteuerBerechnung.berechnen(jahr, protokoll, aktive);
+            grundsteuerBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Grundsteuer-Berechnung abgeschlossen.");
-            versicherungenBerechnung.berechnen(jahr, protokoll, aktive);
+            versicherungenBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Versicherungen-Berechnung abgeschlossen.");
-            gebaeudereinigungBerechnung.berechnen(jahr, protokoll, aktive);
+            gebaeudereinigungBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Gebäudereinigung-Berechnung abgeschlossen.");
-            wartungRauchwarnmelderHhBerechnung.berechnen(jahr, protokoll, aktive);
+            wartungRauchwarnmelderHhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen.");
-            wartungRauchwarnmelderVhBerechnung.berechnen(jahr, protokoll, aktive);
+            wartungRauchwarnmelderVhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen.");
-            wasserkostenHhBerechnung.berechnen(jahr, protokoll, aktive);
+            wasserkostenHhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Wasserkosten HH-Berechnung abgeschlossen.");
-            abwasserkostenHhBerechnung.berechnen(jahr, protokoll, aktive);
+            abwasserkostenHhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Abwasserkosten HH-Berechnung abgeschlossen.");
-            wasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive);
+            wasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Wasserkosten VH-Berechnung abgeschlossen.");
-            abwasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive);
+            abwasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Abwasserkosten VH-Berechnung abgeschlossen.");
         });
     }
 
     /** Package-sichtbar für Tests des Fehlerpfads. */
-    Ergebnis erstellen(int jahr, BiConsumer<Protokoll, List<Mietvertrag>> kostenartenSchritt) {
+    Ergebnis erstellen(int jahr, KostenartenSchritt kostenartenSchritt) {
         Protokoll protokoll = new Protokoll();
+        Abrechnungsdaten daten = new Abrechnungsdaten(jahr);
         protokoll.zeile("Abrechnung erstellen für Kalenderjahr %d", jahr);
         try {
             List<Mietvertrag> aktive = aktiveMietvertraegeImJahr(jahr);
             protokoll.zeile(
                     "Kalenderjahr %d — %d aktive Mietverträge im Abrechnungsjahrzeitraum",
                     jahr, aktive.size());
-            kostenartenSchritt.accept(protokoll, aktive);
+            kostenartenSchritt.ausfuehren(protokoll, aktive, daten);
+            daten.erfasseVorauszahlungen(aktive);
             protokoll.zeile("Stub: Abrechnung erfolgreich erstellt.");
-            return Ergebnis.ok(protokoll.text());
+            return Ergebnis.ok(protokoll.text(), daten);
         } catch (RuntimeException ex) {
             String grund = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
             protokoll.zeile("Fehler: %s", grund);
-            return Ergebnis.fehler(protokoll.text());
+            return Ergebnis.fehler(protokoll.text(), daten);
         }
     }
 
@@ -136,20 +138,39 @@ public class AbrechnungErstellenService {
 
     /**
      * Ergebnis der Abrechnungserstellung. Dateiinhalte sind Base64 (UTF-8-Text bzw. PDF-Bytes).
+     * {@code abrechnungsdaten} sind transient gesammelte Anteile (auch teilweise bei Error).
      */
     public record Ergebnis(
-            AbrechnungErstellenStatus status, String protokolldatei, String abrechnungsdatei) {
-        static Ergebnis ok(String protokollText) {
+            AbrechnungErstellenStatus status,
+            String protokolldatei,
+            String abrechnungsdatei,
+            Abrechnungsdaten abrechnungsdaten) {
+        static Ergebnis ok(String protokollText, Abrechnungsdaten daten) {
             return new Ergebnis(
                     AbrechnungErstellenStatus.OK,
                     textAlsBase64(protokollText),
-                    Base64.getEncoder().encodeToString(STUB_PDF));
+                    Base64.getEncoder().encodeToString(STUB_PDF),
+                    daten);
+        }
+
+        /** Test-Hilfsfabrik ohne explizite Abrechnungsdaten. */
+        static Ergebnis ok(String protokollText) {
+            return ok(protokollText, new Abrechnungsdaten(0));
+        }
+
+        static Ergebnis fehler(String protokollText, Abrechnungsdaten daten) {
+            return new Ergebnis(
+                    AbrechnungErstellenStatus.Error, textAlsBase64(protokollText), null, daten);
         }
 
         static Ergebnis fehler(String protokollText) {
-            return new Ergebnis(
-                    AbrechnungErstellenStatus.Error, textAlsBase64(protokollText), null);
+            return fehler(protokollText, new Abrechnungsdaten(0));
         }
+    }
+
+    @FunctionalInterface
+    interface KostenartenSchritt {
+        void ausfuehren(Protokoll protokoll, List<Mietvertrag> aktive, Abrechnungsdaten daten);
     }
 
     static String textAlsBase64(String text) {

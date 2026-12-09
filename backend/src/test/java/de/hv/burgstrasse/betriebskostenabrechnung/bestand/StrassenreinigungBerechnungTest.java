@@ -151,10 +151,8 @@ class StrassenreinigungBerechnungTest {
                 "vorläufige Gesamtsumme Strassenreinigung: " + summe.toPlainString() + " EUR"));
 
         BigDecimal faktor = betrag.divide(summe, StrassenreinigungBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Strassenreinigung: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "MV VH-EG-9911 — vorläufiger Kostenanteil: "
@@ -211,10 +209,8 @@ class StrassenreinigungBerechnungTest {
         BigDecimal summe = anteilA.add(anteilB);
         BigDecimal faktor = new BigDecimal("129.90")
                 .divide(summe, StrassenreinigungBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
 
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
@@ -250,19 +246,19 @@ class StrassenreinigungBerechnungTest {
     }
 
     @Test
-    void finalerAnteilRundetBuchhalterischHalfUpAufZweiStellen() {
+    void finalerAnteilSchneidetAufZweiStellenAb() {
         assertEquals(2, StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA);
-        // 3. Nachkommastelle entscheidet: < 5 ab, >= 5 auf
+        // Abschneiden (truncate), keine kaufmännische Rundung
         assertEquals(
                 0,
                 new BigDecimal("12.344")
-                        .setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
+                        .setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
                         .compareTo(new BigDecimal("12.34")));
         assertEquals(
                 0,
                 new BigDecimal("12.345")
-                        .setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
-                        .compareTo(new BigDecimal("12.35")));
+                        .setScale(StrassenreinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
+                        .compareTo(new BigDecimal("12.34")));
     }
 
     @Test

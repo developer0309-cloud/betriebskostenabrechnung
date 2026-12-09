@@ -26,6 +26,8 @@ public class AbrechnungErstellenResource {
                     "Liefert HTTP 200 mit fachlichem Status OK oder Error. "
                             + "protokolldatei und abrechnungsdatei sind Base64-kodiert "
                             + "(Protokoll: UTF-8-Text, Abrechnung: PDF-Bytes). "
+                            + "abrechnungsdaten enthält transient gesammelte Kostenanteile "
+                            + "(auch teilweise bei Error). "
                             + "Bei Error ist abrechnungsdatei null. "
                             + "Technische Fehler bleiben HTTP 4xx/5xx.")
     public Ansicht erstellen(@PathParam("jahr") int jahr) {
@@ -44,10 +46,17 @@ public class AbrechnungErstellenResource {
             @Schema(
                             description =
                                     "Base64-kodierte Abrechnungs-PDF; null bei Status Error")
-                    String abrechnungsdatei) {
+                    String abrechnungsdatei,
+            @Schema(
+                            description =
+                                    "Transient gesammelte Kostenanteile je Mietvertrag und Kostenart")
+                    Abrechnungsdaten abrechnungsdaten) {
         static Ansicht von(AbrechnungErstellenService.Ergebnis ergebnis) {
             return new Ansicht(
-                    ergebnis.status(), ergebnis.protokolldatei(), ergebnis.abrechnungsdatei());
+                    ergebnis.status(),
+                    ergebnis.protokolldatei(),
+                    ergebnis.abrechnungsdatei(),
+                    ergebnis.abrechnungsdaten());
         }
     }
 }

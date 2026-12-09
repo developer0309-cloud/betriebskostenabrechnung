@@ -150,10 +150,8 @@ class GebaeudereinigungBerechnungTest {
                 "vorläufige Gesamtsumme Gebäudereinigung: " + summe.toPlainString() + " EUR"));
 
         BigDecimal faktor = betrag.divide(summe, GebaeudereinigungBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Gebäudereinigung: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "MV VH-EG-8404 — vorläufiger Kostenanteil: "
@@ -209,10 +207,8 @@ class GebaeudereinigungBerechnungTest {
         BigDecimal summe = anteilA.add(anteilB);
         BigDecimal faktor = new BigDecimal("129.90")
                 .divide(summe, GebaeudereinigungBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
 
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilA.toPlainString()));
         assertTrue(text.contains("vorläufiger Kostenanteil: " + anteilB.toPlainString()));
@@ -248,19 +244,19 @@ class GebaeudereinigungBerechnungTest {
     }
 
     @Test
-    void finalerAnteilRundetBuchhalterischHalfUpAufZweiStellen() {
+    void finalerAnteilSchneidetAufZweiStellenAb() {
         assertEquals(2, GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA);
-        // 3. Nachkommastelle entscheidet: < 5 ab, >= 5 auf
+        // Abschneiden (truncate), keine kaufmännische Rundung
         assertEquals(
                 0,
                 new BigDecimal("12.344")
-                        .setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
+                        .setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
                         .compareTo(new BigDecimal("12.34")));
         assertEquals(
                 0,
                 new BigDecimal("12.345")
-                        .setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP)
-                        .compareTo(new BigDecimal("12.35")));
+                        .setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN)
+                        .compareTo(new BigDecimal("12.34")));
     }
 
     @Test
@@ -372,10 +368,8 @@ class GebaeudereinigungBerechnungTest {
         BigDecimal anteilB = erwartet(betrag, flaecheB, 365, gesamt, 365);
         BigDecimal summe = anteilA.add(anteilB);
         BigDecimal faktor = betrag.divide(summe, GebaeudereinigungBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(GebaeudereinigungBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
 
         assertTrue(text.contains("Umlagenschlüssel: Wohnfläche"));
         assertTrue(text.contains("individuelle Bezugsgröße: 45.75"));

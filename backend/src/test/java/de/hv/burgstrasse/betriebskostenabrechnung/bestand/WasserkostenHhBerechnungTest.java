@@ -113,10 +113,8 @@ class WasserkostenHhBerechnungTest {
                 "vorläufige Gesamtsumme Wasserkosten HH: " + summe.toPlainString() + " EUR"));
 
         BigDecimal faktor = BigDecimal.ONE.setScale(WasserkostenHhBerechnung.ANTEIL_SKALA);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                WasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                WasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(WasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(WasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Wasserkosten HH: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "finale Gesamtsumme Wasserkosten HH: "

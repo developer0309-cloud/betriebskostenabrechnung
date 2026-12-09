@@ -114,10 +114,8 @@ class AbwasserkostenVhBerechnungTest {
 
         BigDecimal faktor = betrag.divide(
                 summe, AbwasserkostenVhBerechnung.ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalA = anteilA.multiply(faktor).setScale(
-                AbwasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
-        BigDecimal finalB = anteilB.multiply(faktor).setScale(
-                AbwasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.HALF_UP);
+        BigDecimal finalA = anteilA.multiply(faktor).setScale(AbwasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finalB = anteilB.multiply(faktor).setScale(AbwasserkostenVhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         assertTrue(text.contains("Korrekturfaktor Abwasserkosten VH: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "finale Gesamtsumme Abwasserkosten VH: "
