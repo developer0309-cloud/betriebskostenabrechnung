@@ -508,6 +508,28 @@ class GebaeudereinigungBerechnungTest {
         rwmVhBeleg.kostenart = Kostenart.findById(WartungRauchwarnmelderVhBerechnung.KOSTENART_NAME);
         rwmVhBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
         rwmVhBeleg.persist();
+        MietvertragKostenartZuordnung wasser = new MietvertragKostenartZuordnung();
+        wasser.mietvertrag = vertrag;
+        wasser.kostenart = Kostenart.findById(WasserkostenVhBerechnung.KOSTENART_NAME);
+        wasser.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        wasser.persist();
+        Beleg wasserBeleg = new Beleg();
+        wasserBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        wasserBeleg.betrag = new BigDecimal("2.50");
+        wasserBeleg.kostenart = Kostenart.findById(WasserkostenVhBerechnung.KOSTENART_NAME);
+        wasserBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        wasserBeleg.persist();
+        MietvertragKostenartZuordnung abwasser = new MietvertragKostenartZuordnung();
+        abwasser.mietvertrag = vertrag;
+        abwasser.kostenart = Kostenart.findById(AbwasserkostenVhBerechnung.KOSTENART_NAME);
+        abwasser.kostenschluessel = Kostenschluessel.WOHNFLAECHE;
+        abwasser.persist();
+        Beleg abwasserBeleg = new Beleg();
+        abwasserBeleg.abrechnungsjahr = Abrechnungsjahr.findById(2025);
+        abwasserBeleg.betrag = new BigDecimal("3.00");
+        abwasserBeleg.kostenart = Kostenart.findById(AbwasserkostenVhBerechnung.KOSTENART_NAME);
+        abwasserBeleg.kennzeichen = Kostenkennzeichen.INDIREKT;
+        abwasserBeleg.persist();
 
         AbrechnungErstellenService.Ergebnis ergebnis = erstellenService.erstellen(2025);
         assertEquals(AbrechnungErstellenStatus.OK, ergebnis.status());
@@ -526,6 +548,8 @@ class GebaeudereinigungBerechnungTest {
         assertTrue(protokoll.contains("Versicherungen-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wasserkosten VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Abwasserkosten VH-Berechnung abgeschlossen."));
     }
 
     private static List<Mietvertrag> aktiveImJahr(int jahr) {

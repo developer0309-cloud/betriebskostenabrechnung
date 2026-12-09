@@ -65,11 +65,11 @@ Lokal mit Anmeldung. Benutzername und Passwort werden in der Quarkus-Applikation
 - Gebäudekürzel: VH für Vorderhaus, HH für Hinterhaus.
 - Die Identifikation eines Mietvertrags hat die Form `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>`. Die Nummer ist positiv und läuft über alle Mietverträge.
 - Abrechnungsjahre sind der Katalog 2025 und 2026 (`/api/abrechnungsjahre`, nur Lesen). Zeitraum je Jahr: 1.1.–31.12.
-- Konstanten sind Katalogwerte mit Kürzel, Beschreibung und Wert (`/api/konstanten`, nur Lesen). Bekannt: LFl Liegenschaftsfläche (554,30), MFl Mietfläche (Summe aller Mieteinheiten inkl. Lager, 554,30), RWMHH Rauchwarnmelder Hinterhaus inklusive Treppenhaus (10), RWMVH Rauchwarnmelder Vorderhaus inklusive Treppenhaus (14), WFl Wohnfläche (Summe aller Mieteinheiten ohne Lager, 508,18).
+- Konstanten sind Katalogwerte mit Kürzel, Beschreibung und Wert (`/api/konstanten`, nur Lesen). Bekannt: LFl Liegenschaftsfläche (554,30), MFl Mietfläche (Summe aller Mieteinheiten inkl. Lager, 554,30), RWMHH Rauchwarnmelder Hinterhaus inklusive Treppenhaus (10), RWMVH Rauchwarnmelder Vorderhaus inklusive Treppenhaus (14), WFl Wohnfläche (Summe aller Mieteinheiten ohne Lager, 508,18), WFlHH Wohnfläche Hinterhaus (Summe aller Mieteinheiten HH ohne Lager, 128,73), WFlVH Wohnfläche Vorderhaus (Summe aller Mieteinheiten VH, 379,45).
 - Betriebskostenvorauszahlungen gehören zum Mieter (`/api/betriebskostenvorauszahlungen`), nicht zum Mietvertrag. Je Mieter und Abrechnungsjahr höchstens ein Betrag.
 - Mieteinheiten werden nur gewählt. Sie werden nicht neu angelegt, geändert oder gelöscht.
 - Die Zuordnung von Kostenart zu Kostenschlüssel am Mietvertrag folgt später und ist nicht Teil von 0.1.0.
-- Kostenarten sind Katalogwerte mit Name und Beschreibung (`/api/kostenarten`, nur Lesen). Seed: Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen, Wartung Rauchwarnmelder HH, Wartung Rauchwarnmelder VH.
+- Kostenarten sind Katalogwerte mit Name und Beschreibung (`/api/kostenarten`, nur Lesen). Seed: Abwasserkosten VH, Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen, Wartung Rauchwarnmelder HH, Wartung Rauchwarnmelder VH, Wasserkosten VH.
 - Kosten sind Belege unter `/api/belege`. Ein Beleg hat eine technische Identifikation, Abrechnungsjahr, Betrag in EUR, eine optionale Beschreibung, eine Kostenart (FK auf den Katalog) und das Kennzeichen direkt oder indirekt. Die Oberfläche nennt den Bereich Kosten.
 
 ## Persistenz

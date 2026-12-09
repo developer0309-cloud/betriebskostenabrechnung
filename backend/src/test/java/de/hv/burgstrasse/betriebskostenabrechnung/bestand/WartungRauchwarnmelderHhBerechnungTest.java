@@ -260,6 +260,8 @@ class WartungRauchwarnmelderHhBerechnungTest {
         assertTrue(protokoll.contains("finale Gesamtsumme Wartung Rauchwarnmelder HH:"));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder HH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Wartung Rauchwarnmelder VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Wasserkosten VH-Berechnung abgeschlossen."));
+        assertTrue(protokoll.contains("Abwasserkosten VH-Berechnung abgeschlossen."));
         assertTrue(protokoll.contains("Gebäudereinigung-Berechnung abgeschlossen."));
     }
 
@@ -284,6 +286,16 @@ class WartungRauchwarnmelderHhBerechnungTest {
                 WartungRauchwarnmelderVhBerechnung.KOSTENART_NAME,
                 Kostenschluessel.ANZAHL_RAUCHWARNMELDER,
                 "9.00");
+        zuordnungMit(
+                vertrag,
+                WasserkostenVhBerechnung.KOSTENART_NAME,
+                Kostenschluessel.WOHNFLAECHE,
+                "10.00");
+        zuordnungMit(
+                vertrag,
+                AbwasserkostenVhBerechnung.KOSTENART_NAME,
+                Kostenschluessel.WOHNFLAECHE,
+                "10.00");
     }
 
     private static void zuordnungMit(
