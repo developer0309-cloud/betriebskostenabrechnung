@@ -6,9 +6,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Transient gesammelte Abrechnungsergebnis-Daten (Umlagen/Anteile je Mietvertrag und Kostenart).
@@ -97,7 +99,8 @@ public final class Abrechnungsdaten {
     /**
      * Merkt je aktivem Mietvertrag die Betriebskostenvorauszahlung des Mieters für das
      * Abrechnungsjahr (Domäne: je Mieter und Jahr höchstens ein Betrag). Fehlt sie, bleibt
-     * {@code null}.
+     * {@code null}. Ergänzt Von/Bis/Wohnfläche und sortiert wie Bestand → Verträge
+     * ({@link Mietvertrag#NACH_UEBERSICHT}).
      */
     public void erfasseVorauszahlungen(List<Mietvertrag> aktive) {
         if (aktive == null || aktive.isEmpty()) {
@@ -111,7 +114,9 @@ public final class Abrechnungsdaten {
             Vertrag vertrag = vertragOderNeu(
                     mietvertrag.id, mieterLabel(mietvertrag.mieter), mieteinheitLabel(mietvertrag));
             vertrag.setVorauszahlung(vorauszahlungBetrag(mietvertrag.mieter, jahr));
+            vertrag.uebernehmeStammdaten(mietvertrag);
         }
+        vertraege.sort(Vertrag.NACH_UEBERSICHT);
     }
 
     private Vertrag vertragOderNeu(String mietvertragId, String mieter, String mieteinheit) {
@@ -122,6 +127,12 @@ public final class Abrechnungsdaten {
             vertraege.add(vertrag);
         }
         return vertrag;
+    }
+
+    /** Verträge in Übersichtssortierung (VH vor HH, Mieteinheit, Beginn, ID). */
+    @JsonIgnore
+    public List<Vertrag> getVertraegeNachUebersicht() {
+        return vertraege.stream().sorted(Vertrag.NACH_UEBERSICHT).toList();
     }
 
     /** Betriebskostenvorauszahlung des Mieters für das Abrechnungsjahr, sonst {@code null}. */
@@ -187,20 +198,53 @@ public final class Abrechnungsdaten {
     public record Zeitraum(LocalDate von, LocalDate bis) {}
 
     public static final class Vertrag {
+        /**
+         * Entsprechung zu {@link Mietvertrag#NACH_UEBERSICHT}: Gebäude-ID, Mieteinheit-ID,
+         * Vertragsbeginn, Vertrags-ID.
+         */
+        public static final Comparator<Vertrag> NACH_UEBERSICHT = Comparator
+                .comparing(Vertrag::getGebaeudeId, Comparator.nullsLast(Long::compareTo))
+                .thenComparing(Vertrag::getMieteinheitId, Comparator.nullsLast(Long::compareTo))
+                .thenComparing(Vertrag::getVon, Comparator.nullsLast(LocalDate::compareTo))
+                .thenComparing(Vertrag::getMietvertragId, Comparator.nullsLast(String::compareTo));
+
         private final String mietvertragId;
         private final String mieter;
         private final String mieteinheit;
+        private LocalDate von;
+        private LocalDate bis;
+        private BigDecimal wohnflaeche;
+        private Long gebaeudeId;
+        private Long mieteinheitId;
         private BigDecimal vorauszahlung;
         private final List<KostenartUmlage> kostenarten = new ArrayList<>();
 
         public Vertrag(String mietvertragId, String mieter, String mieteinheit) {
-            this(mietvertragId, mieter, mieteinheit, null);
+            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, null);
         }
 
         public Vertrag(String mietvertragId, String mieter, String mieteinheit, BigDecimal vorauszahlung) {
+            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, vorauszahlung);
+        }
+
+        public Vertrag(
+                String mietvertragId,
+                String mieter,
+                String mieteinheit,
+                LocalDate von,
+                LocalDate bis,
+                BigDecimal wohnflaeche,
+                Long gebaeudeId,
+                Long mieteinheitId,
+                BigDecimal vorauszahlung) {
             this.mietvertragId = mietvertragId;
             this.mieter = mieter;
             this.mieteinheit = mieteinheit;
+            this.von = von;
+            this.bis = bis;
+            this.wohnflaeche = wohnflaeche;
+            this.gebaeudeId = gebaeudeId;
+            this.mieteinheitId = mieteinheitId;
             this.vorauszahlung = vorauszahlung;
         }
 
@@ -209,9 +253,23 @@ public final class Abrechnungsdaten {
                 @JsonProperty("mietvertragId") String mietvertragId,
                 @JsonProperty("mieter") String mieter,
                 @JsonProperty("mieteinheit") String mieteinheit,
+                @JsonProperty("von") LocalDate von,
+                @JsonProperty("bis") LocalDate bis,
+                @JsonProperty("wohnflaeche") BigDecimal wohnflaeche,
+                @JsonProperty("gebaeudeId") Long gebaeudeId,
+                @JsonProperty("mieteinheitId") Long mieteinheitId,
                 @JsonProperty("vorauszahlung") BigDecimal vorauszahlung,
                 @JsonProperty("kostenarten") List<KostenartUmlage> kostenarten) {
-            this(mietvertragId, mieter, mieteinheit, vorauszahlung);
+            this(
+                    mietvertragId,
+                    mieter,
+                    mieteinheit,
+                    von,
+                    bis,
+                    wohnflaeche,
+                    gebaeudeId,
+                    mieteinheitId,
+                    vorauszahlung);
             if (kostenarten != null) {
                 this.kostenarten.addAll(kostenarten);
             }
@@ -225,6 +283,49 @@ public final class Abrechnungsdaten {
             this.vorauszahlung = vorauszahlung;
         }
 
+        void uebernehmeStammdaten(Mietvertrag mietvertrag) {
+            if (mietvertrag == null) {
+                return;
+            }
+            this.von = mietvertrag.vertragsbeginn;
+            this.bis = mietvertrag.vertragsende;
+            if (mietvertrag.mieteinheit != null) {
+                this.wohnflaeche = mietvertrag.mieteinheit.wohnflaeche;
+                this.mieteinheitId = mietvertrag.mieteinheit.id;
+                if (mietvertrag.mieteinheit.gebaeude != null) {
+                    this.gebaeudeId = mietvertrag.mieteinheit.gebaeude.id;
+                }
+            }
+        }
+
+        /** Summe aller finalen Kostenanteile dieses Mietverhältnisses. */
+        public BigDecimal summeFinalerKostenanteile() {
+            return kostenarten.stream()
+                    .map(KostenartUmlage::finalerKostenanteil)
+                    .filter(Objects::nonNull)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
+
+        /** {@code Kostenanteil − Vorauszahlung} (fehlende Vorauszahlung = 0). */
+        public BigDecimal saldo() {
+            BigDecimal vz = vorauszahlung == null ? BigDecimal.ZERO : vorauszahlung;
+            return summeFinalerKostenanteile().subtract(vz);
+        }
+
+        /**
+         * Saldo &gt; 0 → Nachforderung, Saldo &lt; 0 → Gutschrift, Saldo = 0 → leer.
+         */
+        public String ergebnis() {
+            int cmp = saldo().compareTo(BigDecimal.ZERO);
+            if (cmp > 0) {
+                return "Nachforderung";
+            }
+            if (cmp < 0) {
+                return "Gutschrift";
+            }
+            return "";
+        }
+
         public String getMietvertragId() {
             return mietvertragId;
         }
@@ -235,6 +336,26 @@ public final class Abrechnungsdaten {
 
         public String getMieteinheit() {
             return mieteinheit;
+        }
+
+        public LocalDate getVon() {
+            return von;
+        }
+
+        public LocalDate getBis() {
+            return bis;
+        }
+
+        public BigDecimal getWohnflaeche() {
+            return wohnflaeche;
+        }
+
+        public Long getGebaeudeId() {
+            return gebaeudeId;
+        }
+
+        public Long getMieteinheitId() {
+            return mieteinheitId;
         }
 
         public BigDecimal getVorauszahlung() {

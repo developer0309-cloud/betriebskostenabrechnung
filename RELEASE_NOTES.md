@@ -8,6 +8,7 @@ Versionierung nach SemVer.
 - Abrechnungsprüfung: Umlagen dieser Kostenarten nur Wohnfläche; Seed-Umlagen Vorderhaus.
 - Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
 - Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
+- Abrechnungs-PDF Deckblatt „Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis.
 
 ## 0.5.0
 

@@ -117,6 +117,11 @@ class AbrechnungsdatenTest {
         assertNotNull(vertragDaten.getMieter());
         assertTrue(vertragDaten.getMieteinheit().contains("HH"));
         assertEquals(0, vertragDaten.getVorauszahlung().compareTo(new BigDecimal("900.00")));
+        assertEquals(LocalDate.of(2025, 1, 1), vertragDaten.getVon());
+        assertEquals(LocalDate.of(2025, 12, 31), vertragDaten.getBis());
+        assertNotNull(vertragDaten.getWohnflaeche());
+        assertNotNull(vertragDaten.getGebaeudeId());
+        assertNotNull(vertragDaten.getMieteinheitId());
         assertEquals(1, vertragDaten.getKostenarten().size());
         Abrechnungsdaten.KostenartUmlage umlage = vertragDaten.getKostenarten().get(0);
         assertEquals("Wasserkosten HH", umlage.kostenart());
