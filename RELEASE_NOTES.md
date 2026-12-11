@@ -1,4 +1,4 @@
-# Release Notes
+﻿# Release Notes
 
 Versionierung nach SemVer.
 
@@ -8,11 +8,9 @@ Versionierung nach SemVer.
 - Abrechnungsprüfung: Umlagen dieser Kostenarten nur Wohnfläche; Seed-Umlagen Vorderhaus.
 - Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
 - Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
-<<<<<<< HEAD
 - Abrechnungs-PDF Deckblatt „Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis.
-=======
 - Beleg-Kennzeichen abrechnungsrelevant (Ja/Nein), Bestand und Erfassung standardmäßig Ja; pflegbar in Erfassung und Änderung.
->>>>>>> 3f4de95 (Beleg: Kennzeichen abrechnungsrelevant (Ja/Nein))
+- Optionale Hauszuordnung am Beleg entfernt (Flyway V52); Belege-Übersicht und Pflege ohne Hausfeld.
 
 ## 0.5.0
 
@@ -28,11 +26,10 @@ Versionierung nach SemVer.
 ## 0.3.0
 
 - Domänenmodell Häuser: Parkplätze entfallen. Gebäude (Haus) hat Kürzel und Beschreibung. Belege sind optional einem Haus zuordenbar. Bestehende Daten werden per Flyway (V9) migriert. Belege mit Kostenarten auf HH/VH erhalten per V10 automatisch die Hauszuordnung.
-- Mietvertrags-Identifikation endet mit fortlaufender Nummer statt Erstelldatum (`<Gebäudekürzel>-<Mieteinheit-ID>-<Nummer>`, global). Bestehende Verträge werden per Flyway (V11) umbenannt.
-- Betriebskostenvorauszahlung ist eigenes Aggregat am Mieter (Jahr, Betrag). Nicht mehr am Mietvertrag. Bestehende Jahreswerte werden per Flyway (V12) zum Mieter migriert. Eigene Oberfläche zum Erfassen, Ändern und Löschen.
-- Abrechnungsjahr als Katalog (2025, 2026; 1.1.–31.12.). Vorauszahlung verweist darauf (Flyway V13). Read-only-Liste und Auswahl im Vorauszahlungsformular.
 - Beleg ohne Valutadatum: obligates Abrechnungsjahr (Flyway V14, Jahr aus bisherigem Valutadatum).
-- Navigation: Mieteinheiten als erster Menüpunkt.
+- Katalog Abrechnungsjahre (nur Jahr): Seed 2025 und 2026. CRUD unter Katalog.
+- Betriebskostenvorauszahlung am Mieter statt am Mietvertrag (Flyway V12). UI und API unter Bestand → Vorauszahlungen.
+- Mietvertrags-Identifikation: `<Gebäudekürzel>-<Mieteinheit-ID>-<fortlaufende Nummer>` (Flyway V11).
 
 ## 0.2.0
 
@@ -40,12 +37,5 @@ Versionierung nach SemVer.
 
 ## 0.1.0
 
-Erste lokale Fassung.
-
-- Anmeldung mit Benutzername und Passwort aus `application.yml`. Die Sitzung läuft über JWT.
-- Seed der Liegenschaft Burgstraße 37: Vorderhaus (VH), Hinterhaus (HH), Mieteinheiten mit Wohnfläche und Rauchwarnmeldern, Parkplätze 1 bis 4.
-- CRUD für natürliche Personen, Mieter und Mietverträge. Am Mietvertrag wird je Kalenderjahr die geleistete Betriebskostenvorauszahlung erfasst. Mieteinheiten nur als Liste und Auswahl.
-- Java-Package `de.hv.burgstrasse.betriebskostenabrechnung`.
-- Oberfläche mit PrimeReact Lara Teal.
-- Konfiguration in `application.yml`. HTTP-Root ist `/betriebskostenabrechnung`.
-- Konsolenausgaben zusätzlich in die aktive Logdatei `logs/betriebskostenabrechnung.log`.
+- Erste lauffähige Anwendung: Quarkus-Backend, React-Frontend, JWT-Login, H2, Flyway.
+- CRUD für natürliche Personen und Mieter; Mietverträge und Mieteinheiten lesend; Betriebskostenvorauszahlungen am Mietvertrag.

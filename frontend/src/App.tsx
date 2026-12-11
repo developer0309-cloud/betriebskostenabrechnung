@@ -119,7 +119,6 @@ type KostenartZuordnungUebersicht = KostenartZuordnung & {
   gruppe?: string;
 };
 type Abrechnungsjahr = { jahr: number; von: string; bis: string };
-type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
 type Kostenschluessel = { schluesselwert: string; beschreibung: string };
 type Kostenart = { name: string; beschreibung: string };
 type Konstante = { kuerzel: string; beschreibung: string; wert: number };
@@ -151,8 +150,6 @@ type Beleg = {
   abrechnungsrelevant: boolean;
   mieterId: number | null;
   mieterName: string | null;
-  gebaeudeId: number | null;
-  gebaeudeKuerzel: string | null;
 };
 
 export function App() {
@@ -1407,7 +1404,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [liste, setListe] = useState<Beleg[]>([]);
   const [kostenarten, setKostenarten] = useState<Kostenart[]>([]);
   const [mieter, setMieter] = useState<Mieter[]>([]);
-  const [gebaeude, setGebaeude] = useState<Gebaeude[]>([]);
   const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
   const [abrechnungsjahr, setAbrechnungsjahr] = useState<number | null>(null);
   const [betrag, setBetrag] = useState<number | null>(null);
@@ -1416,7 +1412,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [kennzeichen, setKennzeichen] = useState<"direkt" | "indirekt" | null>(null);
   const [abrechnungsrelevant, setAbrechnungsrelevant] = useState(true);
   const [mieterId, setMieterId] = useState<number | null>(null);
-  const [gebaeudeId, setGebaeudeId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
   const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
   const direkteKostenarten = kostenarten.filter((art) => art.name === "Direkte Kosten");
@@ -1426,7 +1421,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
       setListe(await api<Beleg[]>("/api/belege"));
       setKostenarten((await api<Kostenart[]>("/api/kostenarten")).sort((links, rechts) => links.name.localeCompare(rechts.name, "de")));
       setMieter(await api<Mieter[]>("/api/mieter"));
-      setGebaeude(await api<Gebaeude[]>("/api/gebaeude"));
       setJahre(await api<Abrechnungsjahr[]>("/api/abrechnungsjahre"));
       onFehler(null);
     } catch (error) {
@@ -1445,7 +1439,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     setKennzeichen(null);
     setAbrechnungsrelevant(true);
     setMieterId(null);
-    setGebaeudeId(null);
   }
 
   return (
@@ -1460,8 +1453,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           kostenart,
           kennzeichen,
           abrechnungsrelevant,
-          mieterId: direkt ? mieterId : null,
-          gebaeudeId
+          mieterId: direkt ? mieterId : null
         });
         try {
           if (bearbeitung != null) {
@@ -1514,32 +1506,10 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           optionLabel="name"
           itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
           valueTemplate={(art: Kostenart | null) => art ? art.name : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
-          onChange={(e) => {
-            const art = e.value as string | null;
-            setKostenart(art);
-            const kuerzel = hausKuerzelAusKostenart(art);
-            if (kuerzel) {
-              const haus = gebaeude.find((eintrag) => eintrag.kuerzel === kuerzel);
-              if (haus) {
-                setGebaeudeId(haus.id);
-              }
-            }
-          }}
+          onChange={(e) => setKostenart(e.value as string | null)}
           placeholder={kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"}
           aria-label="Kostenart"
           disabled={kennzeichen !== "indirekt" || indirekteKostenarten.length === 0}
-        />
-        <Dropdown
-          value={gebaeudeId}
-          options={gebaeude}
-          optionValue="id"
-          optionLabel="kuerzel"
-          itemTemplate={(haus: Gebaeude) => `${haus.kuerzel} · ${haus.beschreibung}`}
-          valueTemplate={(haus: Gebaeude | null) => haus ? `${haus.kuerzel} · ${haus.beschreibung}` : "Haus (optional)"}
-          onChange={(e) => setGebaeudeId(e.value ?? null)}
-          placeholder="Haus (optional)"
-          aria-label="Haus"
-          showClear
         />
         <Dropdown
           value={abrechnungsrelevant}
@@ -1581,7 +1551,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
         <Column field="kostenart" header="Kostenart" />
         <Column header="Abrechnungsrelevant" body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"} />
-        <Column header="Haus" body={(beleg: Beleg) => hausAnzeige(beleg.gebaeudeId, beleg.gebaeudeKuerzel, gebaeude)} />
         <Column header="Mieter" field="mieterName" />
         <Column header="" body={(beleg: Beleg) => (
           <span style={{ display: "flex", gap: 8 }}>
@@ -1594,7 +1563,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
               setKennzeichen(beleg.kennzeichen);
               setAbrechnungsrelevant(beleg.abrechnungsrelevant);
               setMieterId(beleg.mieterId);
-              setGebaeudeId(beleg.gebaeudeId);
             }} />
             <Button label="Löschen" outlined severity="danger" onClick={async () => {
               try {
@@ -1627,31 +1595,6 @@ function deutschesDatum(iso: string) {
     return iso;
   }
   return `${tag}.${monat}.${jahr}`;
-}
-
-function hausKuerzelAusKostenart(kostenart: string | null) {
-  if (!kostenart) {
-    return null;
-  }
-  if (kostenart.endsWith(" HH")) {
-    return "HH";
-  }
-  if (kostenart.endsWith(" VH")) {
-    return "VH";
-  }
-  return null;
-}
-
-function hausAnzeige(gebaeudeId: number | null, kuerzel: string | null, haeuser: Gebaeude[]) {
-  if (gebaeudeId == null && !kuerzel) {
-    return "—";
-  }
-  const haus = haeuser.find((eintrag) => eintrag.id === gebaeudeId)
-    ?? haeuser.find((eintrag) => eintrag.kuerzel === kuerzel);
-  if (haus) {
-    return `${haus.kuerzel} · ${haus.beschreibung}`;
-  }
-  return kuerzel ?? "—";
 }
 
 function text(error: unknown) {

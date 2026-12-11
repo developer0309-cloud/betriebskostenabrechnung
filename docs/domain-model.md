@@ -22,7 +22,7 @@ Ein Kontext. Bestand und die jährliche Verteilung der Betriebskosten gehören z
 | Betriebskostenvorauszahlung | Geleistete Vorauszahlung eines Mieters. Hat ein Abrechnungsjahr und einen Betrag in EUR und ist genau einem Mieter zugeordnet |
 | Verteilung | Verteilung der Betriebskosten genau einer Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Darin liegen Kostenarten und Belege. Eine festgestellte Verteilung bleibt unverändert |
 | Kostenart | Umlagefähige Kostengruppe nach der Betriebskostenverordnung (BetrKV). Hat einen Namen und eine Beschreibung. Zu ihr gehört mindestens ein Beleg. Bekannt: Abwasserkosten HH, Abwasserkosten VH, Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen, Wartung Rauchwarnmelder HH, Wartung Rauchwarnmelder VH, Wasserkosten HH, Wasserkosten VH |
-| Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Abrechnungsjahr, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart, das Kennzeichen direkt oder indirekt und ob er abrechnungsrelevant ist (Standard ja). Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter |
+| Beleg | Nachweis direkter oder indirekter Kosten. Technische Identifikation bei der Anlage, obligates Abrechnungsjahr, obligater Betrag in EUR, optionale Beschreibung, genau eine obligate Kostenart, das Kennzeichen direkt oder indirekt und ob er abrechnungsrelevant ist (Standard ja). Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter |
 | Kostenschlüssel | Besteht aus einem eindeutigen Schlüsselwert und einer Beschreibung. Bekannt sind Wohnfläche mit „Umlage nach Wohnfläche in Quadratmeter“, Mietfläche mit „Umlage nach vermieteter Fläche in Quadratmeter“, Wohneinheit mit „Umlage nach Anzahl Wohneinheiten“, Anzahl Rauchwarnmelder mit „Umlage nach Anzahl der installierten Rauchwarnmelder“, direkt mit „Direkte Kostenzuordnung“ und Personen mit „Anzahl Personen“ |
 | Konstante | Katalogwert mit Kürzel, Beschreibung und Wert. Bekannt: LFl (Liegenschaftsfläche, 554,30), MFl (Mietfläche = Summe aller Mieteinheiten inkl. Lager, 554,30), RWMHH (Rauchwarnmelder Hinterhaus inklusive Treppenhaus, 10), RWMVH (Rauchwarnmelder Vorderhaus inklusive Treppenhaus, 14), WFl (Wohnfläche = Summe aller Mieteinheiten ohne Lager, 508,18), WFlHH (Wohnfläche Hinterhaus = Summe aller Mieteinheiten HH ohne Lager, 128,73), WFlVH (Wohnfläche Vorderhaus = Summe aller Mieteinheiten VH, 379,45) |
 
@@ -174,7 +174,7 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 
 - **Verteilung.** Verweist auf genau eine Liegenschaft. Das Ende liegt zwölf Monate nach dem Beginn. Status ist `Entwurf` oder `festgestellt`. Hat eine Fassung.
 - **Kostenart.** Kostengruppe mit Name und Beschreibung, mit mindestens einem Beleg. Welcher Kostenschlüssel sie verteilt, steht in der Zuordnung des Mietvertrags. Bekannt sind Abwasserkosten HH, Abwasserkosten VH, Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen, Wartung Rauchwarnmelder HH, Wartung Rauchwarnmelder VH, Wasserkosten HH und Wasserkosten VH.
-- **Beleg.** Nachweis direkter oder indirekter Kosten innerhalb genau einer Kostenart. Die technische Identifikation entsteht bei der Anlage und bleibt. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt. Ob der Beleg abrechnungsrelevant ist, ist obligat (Standard ja). Optional einem Haus zugeordnet. Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter. Aussteller und Leistungszeitraum sind Platzhalter.
+- **Beleg.** Nachweis direkter oder indirekter Kosten innerhalb genau einer Kostenart. Die technische Identifikation entsteht bei der Anlage und bleibt. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt. Ob der Beleg abrechnungsrelevant ist, ist obligat (Standard ja). Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter. Aussteller und Leistungszeitraum sind Platzhalter.
 
 **Wertobjekte**
 
@@ -200,7 +200,6 @@ Wurzel des Vorgangs einer Liegenschaft. Eine festgestellte Verteilung bleibt unv
 - Ein Beleg gehört zu genau einer Kostenart. Er hat genau eine technische Identifikation, genau ein Abrechnungsjahr und genau einen Betrag in EUR. Die Identifikation entsteht bei der Anlage und ändert sich nicht. Wirksam ist der Teil seines Leistungszeitraums, der in der Verteilung liegt.
 - Ein Beleg ist entweder direkt oder indirekt. Ein direkter Beleg hat die Kostenart für direkte Kosten und verweist auf genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter.
 - Ein Beleg ist abrechnungsrelevant oder nicht. Neu angelegte und bestehende Belege sind standardmäßig abrechnungsrelevant.
-- Ein Beleg kann optional genau einem Haus zugeordnet sein.
 - Für jeden Mietvertrag, dessen Vertragszeit die Verteilung schneidet, gibt es genau einen Beteiligungszeitraum, Kostenanteile und genau einen Saldo.
 - Saldo gleich Kostenanteil minus angerechnete Betriebskostenvorauszahlungen des Mieters am Mietvertrag.
 - Je Kostenart gilt: Summe der Kostenanteile plus Eigentümeranteil aus Leerstand gleich dem umlagefähigen Betrag.
@@ -235,7 +234,7 @@ Welchen Kostenschlüssel der Mietvertrag einer Kostenart zuordnet, pflegt der Ei
 
 ## Kosten
 
-Ein Beleg erfasst direkte oder indirekte Kosten, bevor sie einer Verteilung zugeordnet werden. Die Identifikation ist technisch und entsteht bei der Anlage. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt und obligat. Ob der Beleg abrechnungsrelevant ist, ist obligat und bei der Erfassung mit ja vorbelegt. Optional ist die Zuordnung zu genau einem Haus.
+Ein Beleg erfasst direkte oder indirekte Kosten, bevor sie einer Verteilung zugeordnet werden. Die Identifikation ist technisch und entsteht bei der Anlage. Abrechnungsjahr und Betrag in EUR sind obligat. Die Beschreibung ist optional. Das Kennzeichen ist direkt oder indirekt und obligat. Ob der Beleg abrechnungsrelevant ist, ist obligat und bei der Erfassung mit ja vorbelegt.
 
 Ein direkter Beleg hat die Kostenart für direkte Kosten und genau einen Mieter. Ein indirekter Beleg hat eine andere Kostenart und keinen Mieter.
 
@@ -286,4 +285,3 @@ Geprüfte Punkte:
 - Welche Kostenart ein Mietvertrag welchem Kostenschlüssel zuordnet (außer Allgemeinstrom: nur Wohnfläche oder Personen; Niederschlagswasser, Müllabfuhr, Strassenreinigung, Grundsteuer und Versicherungen: nur Mietfläche; Gebäudereinigung: nur Wohneinheit oder Wohnfläche; Wartung Rauchwarnmelder HH/VH: nur Anzahl Rauchwarnmelder oder Wohnfläche; Wasserkosten HH/VH und Abwasserkosten HH/VH: nur Wohnfläche)
 - Erfassung des Verbrauchs
 - Konkrete Umlageklauseln der Mietverträge
-- Wirkung der optionalen Hauszuordnung eines Belegs auf die Verteilung

@@ -43,8 +43,4 @@ public class Beleg extends PanacheEntityBase {
     @ManyToOne
     @JoinColumn(name = "mieter_id")
     public Mieter mieter;
-
-    @ManyToOne
-    @JoinColumn(name = "gebaeude_id")
-    public Gebaeude gebaeude;
 }
