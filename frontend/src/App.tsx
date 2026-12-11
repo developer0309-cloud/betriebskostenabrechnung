@@ -1413,6 +1413,9 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [abrechnungsrelevant, setAbrechnungsrelevant] = useState(true);
   const [mieterId, setMieterId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
+  const [uebersichtOffen, setUebersichtOffen] = useState(false);
+  const [uebersichtZeilen, setUebersichtZeilen] = useState<Beleg[]>([]);
+  const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
   const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
 
   async function laden() {
@@ -1427,7 +1430,26 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     }
   }
 
+  async function uebersichtLaden() {
+    try {
+      const belege = await api<Beleg[]>("/api/belege");
+      setUebersichtZeilen(belegeSortiert(belege));
+      setUebersichtFehler(null);
+    } catch (error) {
+      setUebersichtFehler(text(error));
+    }
+  }
+
   useEffect(() => { void laden(); }, []);
+
+  useEffect(() => {
+    if (!uebersichtOffen) {
+      setUebersichtZeilen([]);
+      setUebersichtFehler(null);
+      return;
+    }
+    void uebersichtLaden();
+  }, [uebersichtOffen]);
 
   function leeren() {
     setBearbeitung(null);
@@ -1438,6 +1460,11 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     setKennzeichen(null);
     setAbrechnungsrelevant(true);
     setMieterId(null);
+  }
+
+  function uebersichtSchliessen() {
+    setUebersichtOffen(false);
+    setUebersichtFehler(null);
   }
 
   return (
@@ -1556,10 +1583,21 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           )}
         </div>
       </form>
+      <div style={{ ...volleBreite, display: "flex", justifyContent: "flex-start", marginBottom: "var(--app-section-gap, 8px)" }}>
+        <Button
+          label="Übersicht Belege"
+          outlined
+          onClick={() => {
+            onFehler(null);
+            setUebersichtFehler(null);
+            setUebersichtOffen(true);
+          }}
+        />
+      </div>
       <DataTable value={liste} emptyMessage="Keine Belege" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Beleg" />
         <Column field="abrechnungsjahr" header="Abrechnungsjahr" />
-        <Column header="Betrag" body={(beleg: Beleg) => `${beleg.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`} />
+        <Column header="Betrag" body={(beleg: Beleg) => euro(beleg.betrag)} />
         <Column field="beschreibung" header="Beschreibung" />
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
         <Column header="Kostenart" body={(beleg: Beleg) => beleg.kostenart ?? "—"} />
@@ -1591,8 +1629,95 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           </span>
         )} />
       </DataTable>
+      <Dialog
+        header="Belege-Übersicht"
+        visible={uebersichtOffen}
+        onHide={uebersichtSchliessen}
+        style={{ width: "min(1400px, 98vw)" }}
+        breakpoints={{ "1200px": "98vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+          <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+            Belege sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter.
+          </p>
+          {uebersichtFehler && <Message severity="error" text={uebersichtFehler} style={{ marginBottom: 12, width: "100%" }} />}
+          <DataTable
+            value={uebersichtZeilen}
+            emptyMessage="Keine Belege"
+            dataKey="id"
+            style={{ width: "100%", maxWidth: "100%" }}
+            tableStyle={{ width: "100%", tableLayout: "fixed" }}
+          >
+            <Column field="abrechnungsjahr" header="Jahr" style={{ width: "8%" }} />
+            <Column
+              field="kennzeichen"
+              header="Kennzeichen"
+              style={{ width: "10%" }}
+              body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"}
+            />
+            <Column
+              field="kostenart"
+              header="Kostenart"
+              style={{ width: "22%", overflowWrap: "anywhere" }}
+              body={(beleg: Beleg) => beleg.kostenart ?? "—"}
+            />
+            <Column
+              field="beschreibung"
+              header="Bemerkung"
+              style={{ width: "24%", overflowWrap: "anywhere" }}
+              body={(beleg: Beleg) => beleg.beschreibung || "—"}
+            />
+            <Column
+              field="mieterName"
+              header="Mieter"
+              style={{ width: "16%", overflowWrap: "anywhere" }}
+              body={(beleg: Beleg) => beleg.mieterName || "—"}
+            />
+            <Column
+              field="abrechnungsrelevant"
+              header={<span>Abrechnungs-<br />relevant</span>}
+              style={{ width: "8%" }}
+              body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"}
+            />
+            <Column
+              field="betrag"
+              header="Betrag"
+              style={{ width: "12%" }}
+              align="right"
+              alignHeader="right"
+              body={(beleg: Beleg) => euro(beleg.betrag)}
+            />
+          </DataTable>
+        </div>
+      </Dialog>
     </section>
   );
+}
+
+/** Jahr → indirekt vor direkt → Kostenart (indirekt) bzw. Bemerkung (direkt) → Mieter. */
+function belegeSortiert(belege: Beleg[]): Beleg[] {
+  return [...belege].sort((links, rechts) => {
+    if (links.abrechnungsjahr !== rechts.abrechnungsjahr) {
+      return links.abrechnungsjahr - rechts.abrechnungsjahr;
+    }
+    if (links.kennzeichen !== rechts.kennzeichen) {
+      return links.kennzeichen === "indirekt" ? -1 : 1;
+    }
+    const artOderBemerkung = links.kennzeichen === "indirekt"
+      ? (links.kostenart ?? "").localeCompare(rechts.kostenart ?? "", "de")
+      : (links.beschreibung ?? "").localeCompare(rechts.beschreibung ?? "", "de");
+    if (artOderBemerkung !== 0) {
+      return artOderBemerkung;
+    }
+    const mieter = (links.mieterName ?? "").localeCompare(rechts.mieterName ?? "", "de");
+    if (mieter !== 0) {
+      return mieter;
+    }
+    return links.id - rechts.id;
+  });
 }
 
 /** Breakout über die max-width, aber mit demselben Seitenabstand wie die App-Shell. */
@@ -1608,6 +1733,10 @@ function deutschesDatum(iso: string) {
     return iso;
   }
   return `${tag}.${monat}.${jahr}`;
+}
+
+function euro(betrag: number) {
+  return `${betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
 }
 
 function text(error: unknown) {

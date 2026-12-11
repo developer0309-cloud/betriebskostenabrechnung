@@ -11,6 +11,7 @@ Versionierung nach SemVer.
 - Abrechnungs-PDF Deckblatt „Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis.
 - Beleg-Kennzeichen abrechnungsrelevant (Ja/Nein), Bestand und Erfassung standardmäßig Ja; pflegbar in Erfassung und Änderung.
 - Optionale Hauszuordnung am Beleg entfernt (Flyway V52); Belege-Übersicht und Pflege ohne Hausfeld.
+- Belege-Übersicht: Dialog unter Kostenbelege, sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter; Beträge sichtbar.
 
 ## 0.5.0
 
