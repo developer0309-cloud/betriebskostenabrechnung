@@ -9,6 +9,7 @@ Versionierung nach SemVer.
 - Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
 - Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
 - Beleg-Kennzeichen abrechnungsrelevant (Ja/Nein), Bestand und Erfassung standardmäßig Ja; pflegbar in Erfassung und Änderung.
+- Optionale Hauszuordnung am Beleg entfernt (Flyway V52); Belege-Übersicht und Pflege ohne Hausfeld.
 
 ## 0.5.0
 

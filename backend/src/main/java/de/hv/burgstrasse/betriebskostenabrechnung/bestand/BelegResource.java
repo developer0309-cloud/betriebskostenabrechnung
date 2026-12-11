@@ -28,7 +28,7 @@ import static de.hv.burgstrasse.betriebskostenabrechnung.api.ApiFehler.status;
 @RolesAllowed("eigentuemer")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
-@Tag(name = "Belege", description = "Kosten. Ein Beleg hat eine technische Identifikation, ein Abrechnungsjahr, einen Betrag in EUR, eine optionale Beschreibung, eine Kostenart, das Kennzeichen direkt oder indirekt und ob er abrechnungsrelevant ist. Optional einem Haus zugeordnet. Direkte Kosten tragen die Kostenart Direkte Kosten und einen Mieter. Indirekte Kosten haben keinen Mieter.")
+@Tag(name = "Belege", description = "Kosten. Ein Beleg hat eine technische Identifikation, ein Abrechnungsjahr, einen Betrag in EUR, eine optionale Beschreibung, eine Kostenart, das Kennzeichen direkt oder indirekt und ob er abrechnungsrelevant ist. Direkte Kosten tragen die Kostenart Direkte Kosten und einen Mieter. Indirekte Kosten haben keinen Mieter.")
 public class BelegResource {
     private static final Collator DEUTSCH = Collator.getInstance(Locale.GERMAN);
 
@@ -113,7 +113,6 @@ public class BelegResource {
         beleg.betrag = geld(eingabe.betrag());
         beleg.beschreibung = beschreibung(eingabe.beschreibung());
         beleg.abrechnungsrelevant = eingabe.abrechnungsrelevant() == null || eingabe.abrechnungsrelevant();
-        beleg.gebaeude = haus(eingabe.gebaeudeId());
         zuordnen(beleg, eingabe);
     }
 
@@ -126,17 +125,6 @@ public class BelegResource {
             throw status(400, "Abrechnungsjahr ist nicht angeboten.");
         }
         return gefunden;
-    }
-
-    private static Gebaeude haus(Long gebaeudeId) {
-        if (gebaeudeId == null) {
-            return null;
-        }
-        Gebaeude gebaeude = Gebaeude.findById(gebaeudeId);
-        if (gebaeude == null) {
-            throw status(400, "Haus nicht gefunden.");
-        }
-        return gebaeude;
     }
 
     private static void zuordnen(Beleg beleg, Eingabe eingabe) {
@@ -211,8 +199,7 @@ public class BelegResource {
             @Schema(description = "Name der Kostenart aus dem Katalog. Bei direkten Kosten genau Direkte Kosten (sobald angeboten).", required = true) String kostenart,
             @Schema(description = "Kennzeichen direkt oder indirekt", required = true, enumeration = {"direkt", "indirekt"}) String kennzeichen,
             @Schema(description = "Ob der Beleg abrechnungsrelevant ist. Fehlt die Angabe, gilt ja.") Boolean abrechnungsrelevant,
-            @Schema(description = "Mieter. Obligate bei direkten Kosten, sonst leer.") Long mieterId,
-            @Schema(description = "Optionales Haus (Gebäude-ID).") Long gebaeudeId) {
+            @Schema(description = "Mieter. Obligate bei direkten Kosten, sonst leer.") Long mieterId) {
     }
 
     @Schema(description = "Beleg der Kosten")
@@ -225,9 +212,7 @@ public class BelegResource {
             String kennzeichen,
             @Schema(description = "Ob der Beleg abrechnungsrelevant ist") boolean abrechnungsrelevant,
             Long mieterId,
-            @Schema(description = "Namen der natürlichen Personen des Mieters. Fehlt bei indirekten Kosten.") String mieterName,
-            Long gebaeudeId,
-            @Schema(description = "Kürzel des Hauses, falls zugeordnet.") String gebaeudeKuerzel) {
+            @Schema(description = "Namen der natürlichen Personen des Mieters. Fehlt bei indirekten Kosten.") String mieterName) {
         static Ansicht von(Beleg beleg) {
             return new Ansicht(
                     beleg.id,
@@ -238,9 +223,7 @@ public class BelegResource {
                     beleg.kennzeichen.bezeichnung(),
                     beleg.abrechnungsrelevant,
                     beleg.mieter == null ? null : beleg.mieter.id,
-                    mieterName(beleg.mieter),
-                    beleg.gebaeude == null ? null : beleg.gebaeude.id,
-                    beleg.gebaeude == null ? null : beleg.gebaeude.kuerzel);
+                    mieterName(beleg.mieter));
         }
 
         private static String mieterName(Mieter mieter) {
