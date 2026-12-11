@@ -145,7 +145,7 @@ type Beleg = {
   abrechnungsjahr: number;
   betrag: number;
   beschreibung: string | null;
-  kostenart: string;
+  kostenart: string | null;
   kennzeichen: "direkt" | "indirekt";
   abrechnungsrelevant: boolean;
   mieterId: number | null;
@@ -1414,7 +1414,6 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [mieterId, setMieterId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
   const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
-  const direkteKostenarten = kostenarten.filter((art) => art.name === "Direkte Kosten");
 
   async function laden() {
     try {
@@ -1477,7 +1476,16 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           placeholder="Abrechnungsjahr"
           aria-label="Abrechnungsjahr"
         />
-        <InputNumber value={betrag} onValueChange={(e) => setBetrag(e.value ?? null)} mode="decimal" minFractionDigits={2} locale="de-DE" placeholder="Betrag" aria-label="Betrag" />
+        <InputNumber
+          value={betrag}
+          onValueChange={(e) => setBetrag(e.value ?? null)}
+          mode="decimal"
+          minFractionDigits={2}
+          locale="de-DE"
+          min={kennzeichen === "direkt" ? undefined : 0}
+          placeholder="Betrag"
+          aria-label="Betrag"
+        />
         <InputText value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="Beschreibung" aria-label="Beschreibung" />
         <Dropdown
           value={kennzeichen}
@@ -1490,7 +1498,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           onChange={(e) => {
             setKennzeichen(e.value);
             if (e.value === "direkt") {
-              setKostenart(direkteKostenarten[0]?.name ?? null);
+              setKostenart(null);
             } else {
               setMieterId(null);
               setKostenart((bisher) => bisher === "Direkte Kosten" ? null : bisher);
@@ -1500,16 +1508,21 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           aria-label="Kennzeichen"
         />
         <Dropdown
-          value={kennzeichen === "direkt" ? (direkteKostenarten[0]?.name ?? null) : kostenart}
-          options={kennzeichen === "direkt" ? direkteKostenarten : indirekteKostenarten}
+          value={kostenart}
+          options={kennzeichen === "direkt" ? kostenarten : indirekteKostenarten}
           optionValue="name"
           optionLabel="name"
           itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
-          valueTemplate={(art: Kostenart | null) => art ? art.name : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
-          onChange={(e) => setKostenart(e.value as string | null)}
-          placeholder={kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"}
+          valueTemplate={(art: Kostenart | null) => art
+            ? art.name
+            : (kennzeichen === "direkt" ? "Kostenart (optional)" : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"))}
+          onChange={(e) => setKostenart(e.value ?? null)}
+          placeholder={kennzeichen === "direkt" ? "Kostenart (optional)" : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
           aria-label="Kostenart"
-          disabled={kennzeichen !== "indirekt" || indirekteKostenarten.length === 0}
+          showClear={kennzeichen === "direkt"}
+          disabled={kennzeichen == null
+            || (kennzeichen === "indirekt" && indirekteKostenarten.length === 0)
+            || (kennzeichen === "direkt" && kostenarten.length === 0)}
         />
         <Dropdown
           value={abrechnungsrelevant}
@@ -1549,7 +1562,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         <Column header="Betrag" body={(beleg: Beleg) => `${beleg.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`} />
         <Column field="beschreibung" header="Beschreibung" />
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
-        <Column field="kostenart" header="Kostenart" />
+        <Column header="Kostenart" body={(beleg: Beleg) => beleg.kostenart ?? "—"} />
         <Column header="Abrechnungsrelevant" body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"} />
         <Column header="Mieter" field="mieterName" />
         <Column header="" body={(beleg: Beleg) => (
