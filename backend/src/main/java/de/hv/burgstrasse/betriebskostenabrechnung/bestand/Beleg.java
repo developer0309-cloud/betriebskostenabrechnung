@@ -29,8 +29,8 @@ public class Beleg extends PanacheEntityBase {
     @Column(length = 500)
     public String beschreibung;
 
-    @ManyToOne(optional = false)
-    @JoinColumn(name = "kostenart", nullable = false)
+    @ManyToOne
+    @JoinColumn(name = "kostenart")
     public Kostenart kostenart;
 
     @Convert(converter = KostenkennzeichenConverter.class)
