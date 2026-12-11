@@ -85,6 +85,42 @@ class AbrechnungPdfTest {
     }
 
     @Test
+    void direkteKostenErhoehenBetriebskostenUmgelegtUndKostenanteil() throws IOException {
+        Abrechnungsdaten daten = new Abrechnungsdaten(2025);
+        daten.erfasse(
+                "Direkte Kosten",
+                "VH-EG-1",
+                "Clara Direkt",
+                "VH · EG",
+                "direkt",
+                BigDecimal.ONE,
+                365,
+                BigDecimal.ONE,
+                365,
+                new BigDecimal("50.00"),
+                new BigDecimal("50.00"),
+                new BigDecimal("50.00"),
+                BigDecimal.ONE,
+                new BigDecimal("50.00"));
+        Abrechnungsdaten.Vertrag vertrag = daten.getVertraege().get(0);
+        vertrag.setVorauszahlung(new BigDecimal("20.00"));
+
+        assertEquals(0, AbrechnungPdf.summeUmlagen(daten).compareTo(new BigDecimal("50.00")));
+        assertEquals(0, AbrechnungPdf.summeUmgelegt(daten).compareTo(new BigDecimal("50.00")));
+        assertEquals(0, vertrag.summeFinalerKostenanteile().compareTo(new BigDecimal("50.00")));
+        assertEquals(0, vertrag.saldo().compareTo(new BigDecimal("30.00")));
+
+        byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
+        try (PDDocument dokument = Loader.loadPDF(pdf)) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertTrue(text.contains("50,00"));
+            assertTrue(text.contains("30,00"));
+            assertTrue(text.contains("Clara Direkt"));
+            assertTrue(text.contains("Nachforderung"));
+        }
+    }
+
+    @Test
     void differenzPositivIstGutschrift() throws IOException {
         Abrechnungsdaten daten = new Abrechnungsdaten(2025);
         daten.erfasse(

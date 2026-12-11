@@ -151,6 +151,9 @@ type Beleg = {
   mieterId: number | null;
   mieterName: string | null;
 };
+type BelegUebersichtZeile =
+  | ({ zeile: "beleg"; id: number } & Beleg)
+  | { zeile: "summe"; id: string; abrechnungsjahr: number; betrag: number };
 
 export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
@@ -1414,7 +1417,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [mieterId, setMieterId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
   const [uebersichtOffen, setUebersichtOffen] = useState(false);
-  const [uebersichtZeilen, setUebersichtZeilen] = useState<Beleg[]>([]);
+  const [uebersichtZeilen, setUebersichtZeilen] = useState<BelegUebersichtZeile[]>([]);
   const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
   const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
 
@@ -1433,7 +1436,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   async function uebersichtLaden() {
     try {
       const belege = await api<Beleg[]>("/api/belege");
-      setUebersichtZeilen(belegeSortiert(belege));
+      setUebersichtZeilen(belegeUebersichtMitJahressummen(belege));
       setUebersichtFehler(null);
     } catch (error) {
       setUebersichtFehler(text(error));
@@ -1642,6 +1645,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
           <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
             Belege sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter.
+            Am Jahresende Summe der abrechnungsrelevanten Beträge.
           </p>
           {uebersichtFehler && <Message severity="error" text={uebersichtFehler} style={{ marginBottom: 12, width: "100%" }} />}
           <DataTable
@@ -1656,31 +1660,33 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
               field="kennzeichen"
               header="Kennzeichen"
               style={{ width: "10%" }}
-              body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe"
+                ? <span style={{ fontWeight: 600 }}>Summe</span>
+                : (zeile.kennzeichen === "direkt" ? "Direkt" : "Indirekt")}
             />
             <Column
               field="kostenart"
               header="Kostenart"
               style={{ width: "22%", overflowWrap: "anywhere" }}
-              body={(beleg: Beleg) => beleg.kostenart ?? "—"}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.kostenart ?? "—")}
             />
             <Column
               field="beschreibung"
               header="Bemerkung"
               style={{ width: "24%", overflowWrap: "anywhere" }}
-              body={(beleg: Beleg) => beleg.beschreibung || "—"}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.beschreibung || "—")}
             />
             <Column
               field="mieterName"
               header="Mieter"
               style={{ width: "16%", overflowWrap: "anywhere" }}
-              body={(beleg: Beleg) => beleg.mieterName || "—"}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.mieterName || "—")}
             />
             <Column
               field="abrechnungsrelevant"
               header={<span>Abrechnungs-<br />relevant</span>}
               style={{ width: "8%" }}
-              body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.abrechnungsrelevant ? "Ja" : "Nein")}
             />
             <Column
               field="betrag"
@@ -1688,7 +1694,9 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
               style={{ width: "12%" }}
               align="right"
               alignHeader="right"
-              body={(beleg: Beleg) => euro(beleg.betrag)}
+              body={(zeile: BelegUebersichtZeile) => (
+                <span style={zeile.zeile === "summe" ? { fontWeight: 600 } : undefined}>{euro(zeile.betrag)}</span>
+              )}
             />
           </DataTable>
         </div>
@@ -1697,9 +1705,9 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   );
 }
 
-/** Jahr → indirekt vor direkt → Kostenart (indirekt) bzw. Bemerkung (direkt) → Mieter. */
-function belegeSortiert(belege: Beleg[]): Beleg[] {
-  return [...belege].sort((links, rechts) => {
+/** Jahr → indirekt vor direkt → Kostenart (indirekt) bzw. Bemerkung (direkt) → Mieter; danach Jahressumme (nur abrechnungsrelevant). */
+function belegeUebersichtMitJahressummen(belege: Beleg[]): BelegUebersichtZeile[] {
+  const sortiert = [...belege].sort((links, rechts) => {
     if (links.abrechnungsjahr !== rechts.abrechnungsjahr) {
       return links.abrechnungsjahr - rechts.abrechnungsjahr;
     }
@@ -1718,6 +1726,35 @@ function belegeSortiert(belege: Beleg[]): Beleg[] {
     }
     return links.id - rechts.id;
   });
+
+  const zeilen: BelegUebersichtZeile[] = [];
+  let jahr: number | null = null;
+  let jahressumme = 0;
+
+  function summeAnhaengen(abgeschlossenesJahr: number, summe: number) {
+    zeilen.push({
+      zeile: "summe",
+      id: `summe-${abgeschlossenesJahr}`,
+      abrechnungsjahr: abgeschlossenesJahr,
+      betrag: summe
+    });
+  }
+
+  for (const beleg of sortiert) {
+    if (jahr != null && beleg.abrechnungsjahr !== jahr) {
+      summeAnhaengen(jahr, jahressumme);
+      jahressumme = 0;
+    }
+    jahr = beleg.abrechnungsjahr;
+    if (beleg.abrechnungsrelevant) {
+      jahressumme += beleg.betrag;
+    }
+    zeilen.push({ zeile: "beleg", ...beleg });
+  }
+  if (jahr != null) {
+    summeAnhaengen(jahr, jahressumme);
+  }
+  return zeilen;
 }
 
 /** Breakout über die max-width, aber mit demselben Seitenabstand wie die App-Shell. */

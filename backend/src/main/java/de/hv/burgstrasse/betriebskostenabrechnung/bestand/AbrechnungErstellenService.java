@@ -51,6 +51,9 @@ public class AbrechnungErstellenService {
     @Inject
     AbwasserkostenVhBerechnung abwasserkostenVhBerechnung;
 
+    @Inject
+    DirekteKostenBerechnung direkteKostenBerechnung;
+
     public Ergebnis erstellen(int jahr) {
         return erstellen(jahr, (protokoll, aktive, daten) -> {
             allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive, daten);
@@ -79,6 +82,8 @@ public class AbrechnungErstellenService {
             protokoll.zeile("Wasserkosten VH-Berechnung abgeschlossen.");
             abwasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Abwasserkosten VH-Berechnung abgeschlossen.");
+            direkteKostenBerechnung.berechnen(jahr, protokoll, aktive, daten);
+            protokoll.zeile("Direkte-Kosten-Berechnung abgeschlossen.");
         });
     }
 
