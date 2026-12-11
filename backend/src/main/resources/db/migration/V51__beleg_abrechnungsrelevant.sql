@@ -1,0 +1,2 @@
+ALTER TABLE beleg ADD COLUMN abrechnungsrelevant BOOLEAN DEFAULT TRUE NOT NULL;
+ALTER TABLE beleg ALTER COLUMN abrechnungsrelevant DROP DEFAULT;

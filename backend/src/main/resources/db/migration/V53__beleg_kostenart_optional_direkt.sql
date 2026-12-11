@@ -1,0 +1,1 @@
+ALTER TABLE beleg ALTER COLUMN kostenart DROP NOT NULL;

@@ -88,7 +88,9 @@ public class AbrechnungspruefungService {
                         : "Mieter ohne Personen: " + String.join(", ", mieterOhnePersonen)));
 
         List<Beleg> belege = Beleg.<Beleg>list("abrechnungsjahr.jahr", jahr);
-        List<Beleg> ohneKostenart = belege.stream().filter(beleg -> beleg.kostenart == null).toList();
+        List<Beleg> ohneKostenart = belege.stream()
+                .filter(beleg -> beleg.kostenart == null && beleg.kennzeichen != Kostenkennzeichen.DIREKT)
+                .toList();
         boolean belegeOk = !belege.isEmpty() && ohneKostenart.isEmpty();
         String belegeHinweis;
         if (belege.isEmpty()) {
@@ -100,7 +102,7 @@ public class AbrechnungspruefungService {
         }
         punkte.add(punkt(
                 CODE_BELEGE,
-                "Belege im Jahr vorhanden und alle mit Kostenart",
+                "Belege im Jahr vorhanden und indirekte mit Kostenart",
                 belegeOk,
                 belegeHinweis));
 
@@ -365,7 +367,8 @@ public class AbrechnungspruefungService {
         List<String> probleme = new ArrayList<>();
         for (Beleg beleg : belege) {
             List<String> gruende = new ArrayList<>();
-            if (beleg.betrag == null || beleg.betrag.signum() < 0) {
+            if (beleg.betrag == null
+                    || (beleg.betrag.signum() < 0 && beleg.kennzeichen != Kostenkennzeichen.DIREKT)) {
                 gruende.add("Betrag fehlt oder negativ");
             } else {
                 try {
@@ -387,6 +390,8 @@ public class AbrechnungspruefungService {
                 gruende.add("direkter Beleg ohne Mieter");
             } else if (beleg.kennzeichen == Kostenkennzeichen.INDIREKT && beleg.mieter != null) {
                 gruende.add("indirekter Beleg mit Mieter");
+            } else if (beleg.kennzeichen == Kostenkennzeichen.INDIREKT && beleg.kostenart == null) {
+                gruende.add("indirekter Beleg ohne Kostenart");
             }
             if (!gruende.isEmpty()) {
                 probleme.add("Beleg " + beleg.id + " (" + String.join(", ", gruende) + ")");

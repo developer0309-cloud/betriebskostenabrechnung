@@ -33,7 +33,7 @@ class AbrechnungErstellenServiceTest {
     }
 
     @Test
-    void erstellenMitStubCallbackLiefertOkMitStubPdfUndProtokollinhalt() {
+    void erstellenMitStubCallbackLiefertOkMitDeckblattPdfUndProtokollinhalt() throws Exception {
         AbrechnungErstellenService.Ergebnis ergebnis = service.erstellen(
                 2025,
                 (protokoll, aktive, daten) ->
@@ -45,9 +45,17 @@ class AbrechnungErstellenServiceTest {
         assertTrue(protokoll.contains("Abrechnung erstellen für Kalenderjahr 2025"));
         assertTrue(protokoll.contains("aktive Mietverträge im Abrechnungsjahrzeitraum"));
         assertTrue(protokoll.contains("Stub-Kostenartenlauf"));
-        assertTrue(protokoll.contains("Stub: Abrechnung erfolgreich erstellt."));
+        assertTrue(protokoll.contains("Abrechnung erfolgreich erstellt."));
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
         assertTrue(new String(pdf, StandardCharsets.US_ASCII).startsWith("%PDF-"));
+        try (org.apache.pdfbox.pdmodel.PDDocument dokument = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertEquals(1, dokument.getNumberOfPages());
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(dokument);
+            assertTrue(text.contains("Gesamtergebnis"));
+            assertTrue(text.contains("BETRIEBSKOSTENABRECHNUNG"));
+            assertTrue(text.contains("Burgstraße 37"));
+            assertTrue(text.contains("01  /  Gesamtergebnis"));
+        }
     }
 
     @Test

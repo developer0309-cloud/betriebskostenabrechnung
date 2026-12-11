@@ -7,31 +7,10 @@ import java.util.Base64;
 import java.util.List;
 
 /**
- * Stub: erstellt noch keine echte Abrechnung, liefert aber Protokoll, Abrechnungsdaten und
- * Platzhalter-PDF.
+ * Erstellt die Betriebskostenabrechnung: Protokoll, Abrechnungsdaten und PDF (Deckblatt).
  */
 @ApplicationScoped
 public class AbrechnungErstellenService {
-
-    /**
-     * Minimales, syntaktisch gültiges PDF (eine leere Seite) als Stub-Abrechnungsdatei.
-     */
-    static final byte[] STUB_PDF = (
-            "%PDF-1.1\n"
-                    + "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-                    + "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-                    + "3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R>>endobj\n"
-                    + "xref\n"
-                    + "0 4\n"
-                    + "0000000000 65535 f \n"
-                    + "0000000009 00000 n \n"
-                    + "0000000052 00000 n \n"
-                    + "0000000101 00000 n \n"
-                    + "trailer<</Size 4/Root 1 0 R>>\n"
-                    + "startxref\n"
-                    + "178\n"
-                    + "%%EOF\n")
-            .getBytes(StandardCharsets.US_ASCII);
 
     @Inject
     AllgemeinstromBerechnung allgemeinstromBerechnung;
@@ -72,6 +51,9 @@ public class AbrechnungErstellenService {
     @Inject
     AbwasserkostenVhBerechnung abwasserkostenVhBerechnung;
 
+    @Inject
+    DirekteKostenBerechnung direkteKostenBerechnung;
+
     public Ergebnis erstellen(int jahr) {
         return erstellen(jahr, (protokoll, aktive, daten) -> {
             allgemeinstromBerechnung.berechnen(jahr, protokoll, aktive, daten);
@@ -100,6 +82,8 @@ public class AbrechnungErstellenService {
             protokoll.zeile("Wasserkosten VH-Berechnung abgeschlossen.");
             abwasserkostenVhBerechnung.berechnen(jahr, protokoll, aktive, daten);
             protokoll.zeile("Abwasserkosten VH-Berechnung abgeschlossen.");
+            direkteKostenBerechnung.berechnen(jahr, protokoll, aktive, daten);
+            protokoll.zeile("Direkte-Kosten-Berechnung abgeschlossen.");
         });
     }
 
@@ -115,8 +99,9 @@ public class AbrechnungErstellenService {
                     jahr, aktive.size());
             kostenartenSchritt.ausfuehren(protokoll, aktive, daten);
             daten.erfasseVorauszahlungen(aktive);
-            protokoll.zeile("Stub: Abrechnung erfolgreich erstellt.");
-            return Ergebnis.ok(protokoll.text(), daten);
+            byte[] pdf = AbrechnungPdf.erzeugen(daten, liegenschaftAdresse());
+            protokoll.zeile("Abrechnung erfolgreich erstellt.");
+            return Ergebnis.ok(protokoll.text(), daten, pdf);
         } catch (RuntimeException ex) {
             String grund = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
             protokoll.zeile("Fehler: %s", grund);
@@ -136,6 +121,18 @@ public class AbrechnungErstellenService {
                 .toList();
     }
 
+    static String liegenschaftAdresse() {
+        Liegenschaft liegenschaft = Liegenschaft.findById(1L);
+        if (liegenschaft == null || liegenschaft.bezeichnung == null || liegenschaft.bezeichnung.isBlank()) {
+            return Liegenschaft.<Liegenschaft>listAll().stream()
+                    .map(zeile -> zeile.bezeichnung)
+                    .filter(name -> name != null && !name.isBlank())
+                    .findFirst()
+                    .orElse("");
+        }
+        return liegenschaft.bezeichnung;
+    }
+
     /**
      * Ergebnis der Abrechnungserstellung. Dateiinhalte sind Base64 (UTF-8-Text bzw. PDF-Bytes).
      * {@code abrechnungsdaten} sind transient gesammelte Anteile (auch teilweise bei Error).
@@ -145,17 +142,18 @@ public class AbrechnungErstellenService {
             String protokolldatei,
             String abrechnungsdatei,
             Abrechnungsdaten abrechnungsdaten) {
-        static Ergebnis ok(String protokollText, Abrechnungsdaten daten) {
+        static Ergebnis ok(String protokollText, Abrechnungsdaten daten, byte[] pdf) {
             return new Ergebnis(
                     AbrechnungErstellenStatus.OK,
                     textAlsBase64(protokollText),
-                    Base64.getEncoder().encodeToString(STUB_PDF),
+                    Base64.getEncoder().encodeToString(pdf),
                     daten);
         }
 
         /** Test-Hilfsfabrik ohne explizite Abrechnungsdaten. */
         static Ergebnis ok(String protokollText) {
-            return ok(protokollText, new Abrechnungsdaten(0));
+            Abrechnungsdaten daten = new Abrechnungsdaten(0);
+            return ok(protokollText, daten, AbrechnungPdf.erzeugen(daten, "Burgstraße 37"));
         }
 
         static Ergebnis fehler(String protokollText, Abrechnungsdaten daten) {

@@ -119,7 +119,6 @@ type KostenartZuordnungUebersicht = KostenartZuordnung & {
   gruppe?: string;
 };
 type Abrechnungsjahr = { jahr: number; von: string; bis: string };
-type Gebaeude = { id: number; kuerzel: string; beschreibung: string };
 type Kostenschluessel = { schluesselwert: string; beschreibung: string };
 type Kostenart = { name: string; beschreibung: string };
 type Konstante = { kuerzel: string; beschreibung: string; wert: number };
@@ -146,13 +145,15 @@ type Beleg = {
   abrechnungsjahr: number;
   betrag: number;
   beschreibung: string | null;
-  kostenart: string;
+  kostenart: string | null;
   kennzeichen: "direkt" | "indirekt";
+  abrechnungsrelevant: boolean;
   mieterId: number | null;
   mieterName: string | null;
-  gebaeudeId: number | null;
-  gebaeudeKuerzel: string | null;
 };
+type BelegUebersichtZeile =
+  | ({ zeile: "beleg"; id: number } & Beleg)
+  | { zeile: "summe"; id: string; abrechnungsjahr: number; betrag: number };
 
 export function App() {
   const [angemeldet, setAngemeldet] = useState(tokenLesen() != null);
@@ -1406,25 +1407,25 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [liste, setListe] = useState<Beleg[]>([]);
   const [kostenarten, setKostenarten] = useState<Kostenart[]>([]);
   const [mieter, setMieter] = useState<Mieter[]>([]);
-  const [gebaeude, setGebaeude] = useState<Gebaeude[]>([]);
   const [jahre, setJahre] = useState<Abrechnungsjahr[]>([]);
   const [abrechnungsjahr, setAbrechnungsjahr] = useState<number | null>(null);
   const [betrag, setBetrag] = useState<number | null>(null);
   const [beschreibung, setBeschreibung] = useState("");
   const [kostenart, setKostenart] = useState<string | null>(null);
   const [kennzeichen, setKennzeichen] = useState<"direkt" | "indirekt" | null>(null);
+  const [abrechnungsrelevant, setAbrechnungsrelevant] = useState(true);
   const [mieterId, setMieterId] = useState<number | null>(null);
-  const [gebaeudeId, setGebaeudeId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
+  const [uebersichtOffen, setUebersichtOffen] = useState(false);
+  const [uebersichtZeilen, setUebersichtZeilen] = useState<BelegUebersichtZeile[]>([]);
+  const [uebersichtFehler, setUebersichtFehler] = useState<string | null>(null);
   const indirekteKostenarten = kostenarten.filter((art) => art.name !== "Direkte Kosten");
-  const direkteKostenarten = kostenarten.filter((art) => art.name === "Direkte Kosten");
 
   async function laden() {
     try {
       setListe(await api<Beleg[]>("/api/belege"));
       setKostenarten((await api<Kostenart[]>("/api/kostenarten")).sort((links, rechts) => links.name.localeCompare(rechts.name, "de")));
       setMieter(await api<Mieter[]>("/api/mieter"));
-      setGebaeude(await api<Gebaeude[]>("/api/gebaeude"));
       setJahre(await api<Abrechnungsjahr[]>("/api/abrechnungsjahre"));
       onFehler(null);
     } catch (error) {
@@ -1432,7 +1433,26 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     }
   }
 
+  async function uebersichtLaden() {
+    try {
+      const belege = await api<Beleg[]>("/api/belege");
+      setUebersichtZeilen(belegeUebersichtMitJahressummen(belege));
+      setUebersichtFehler(null);
+    } catch (error) {
+      setUebersichtFehler(text(error));
+    }
+  }
+
   useEffect(() => { void laden(); }, []);
+
+  useEffect(() => {
+    if (!uebersichtOffen) {
+      setUebersichtZeilen([]);
+      setUebersichtFehler(null);
+      return;
+    }
+    void uebersichtLaden();
+  }, [uebersichtOffen]);
 
   function leeren() {
     setBearbeitung(null);
@@ -1441,8 +1461,13 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     setBeschreibung("");
     setKostenart(null);
     setKennzeichen(null);
+    setAbrechnungsrelevant(true);
     setMieterId(null);
-    setGebaeudeId(null);
+  }
+
+  function uebersichtSchliessen() {
+    setUebersichtOffen(false);
+    setUebersichtFehler(null);
   }
 
   return (
@@ -1456,8 +1481,8 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           beschreibung,
           kostenart,
           kennzeichen,
-          mieterId: direkt ? mieterId : null,
-          gebaeudeId
+          abrechnungsrelevant,
+          mieterId: direkt ? mieterId : null
         });
         try {
           if (bearbeitung != null) {
@@ -1481,7 +1506,16 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           placeholder="Abrechnungsjahr"
           aria-label="Abrechnungsjahr"
         />
-        <InputNumber value={betrag} onValueChange={(e) => setBetrag(e.value ?? null)} mode="decimal" minFractionDigits={2} locale="de-DE" placeholder="Betrag" aria-label="Betrag" />
+        <InputNumber
+          value={betrag}
+          onValueChange={(e) => setBetrag(e.value ?? null)}
+          mode="decimal"
+          minFractionDigits={2}
+          locale="de-DE"
+          min={kennzeichen === "direkt" ? undefined : 0}
+          placeholder="Betrag"
+          aria-label="Betrag"
+        />
         <InputText value={beschreibung} onChange={(e) => setBeschreibung(e.target.value)} placeholder="Beschreibung" aria-label="Beschreibung" />
         <Dropdown
           value={kennzeichen}
@@ -1494,7 +1528,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           onChange={(e) => {
             setKennzeichen(e.value);
             if (e.value === "direkt") {
-              setKostenart(direkteKostenarten[0]?.name ?? null);
+              setKostenart(null);
             } else {
               setMieterId(null);
               setKostenart((bisher) => bisher === "Direkte Kosten" ? null : bisher);
@@ -1504,38 +1538,33 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           aria-label="Kennzeichen"
         />
         <Dropdown
-          value={kennzeichen === "direkt" ? (direkteKostenarten[0]?.name ?? null) : kostenart}
-          options={kennzeichen === "direkt" ? direkteKostenarten : indirekteKostenarten}
+          value={kostenart}
+          options={kennzeichen === "direkt" ? kostenarten : indirekteKostenarten}
           optionValue="name"
           optionLabel="name"
           itemTemplate={(art: Kostenart) => `${art.name} · ${art.beschreibung}`}
-          valueTemplate={(art: Kostenart | null) => art ? art.name : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
-          onChange={(e) => {
-            const art = e.value as string | null;
-            setKostenart(art);
-            const kuerzel = hausKuerzelAusKostenart(art);
-            if (kuerzel) {
-              const haus = gebaeude.find((eintrag) => eintrag.kuerzel === kuerzel);
-              if (haus) {
-                setGebaeudeId(haus.id);
-              }
-            }
-          }}
-          placeholder={kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"}
+          valueTemplate={(art: Kostenart | null) => art
+            ? art.name
+            : (kennzeichen === "direkt" ? "Kostenart (optional)" : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart"))}
+          onChange={(e) => setKostenart(e.value ?? null)}
+          placeholder={kennzeichen === "direkt" ? "Kostenart (optional)" : (kostenarten.length === 0 ? "Keine Kostenarten" : "Kostenart")}
           aria-label="Kostenart"
-          disabled={kennzeichen !== "indirekt" || indirekteKostenarten.length === 0}
+          showClear={kennzeichen === "direkt"}
+          disabled={kennzeichen == null
+            || (kennzeichen === "indirekt" && indirekteKostenarten.length === 0)
+            || (kennzeichen === "direkt" && kostenarten.length === 0)}
         />
         <Dropdown
-          value={gebaeudeId}
-          options={gebaeude}
-          optionValue="id"
-          optionLabel="kuerzel"
-          itemTemplate={(haus: Gebaeude) => `${haus.kuerzel} · ${haus.beschreibung}`}
-          valueTemplate={(haus: Gebaeude | null) => haus ? `${haus.kuerzel} · ${haus.beschreibung}` : "Haus (optional)"}
-          onChange={(e) => setGebaeudeId(e.value ?? null)}
-          placeholder="Haus (optional)"
-          aria-label="Haus"
-          showClear
+          value={abrechnungsrelevant}
+          options={[
+            { label: "Ja", value: true },
+            { label: "Nein", value: false }
+          ]}
+          optionLabel="label"
+          optionValue="value"
+          onChange={(e) => setAbrechnungsrelevant(e.value === true)}
+          placeholder="Abrechnungsrelevant"
+          aria-label="Abrechnungsrelevant"
         />
         {kennzeichen === "direkt" && (
           <Dropdown
@@ -1557,14 +1586,25 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           )}
         </div>
       </form>
+      <div style={{ ...volleBreite, display: "flex", justifyContent: "flex-start", marginBottom: "var(--app-section-gap, 8px)" }}>
+        <Button
+          label="Übersicht Belege"
+          outlined
+          onClick={() => {
+            onFehler(null);
+            setUebersichtFehler(null);
+            setUebersichtOffen(true);
+          }}
+        />
+      </div>
       <DataTable value={liste} emptyMessage="Keine Belege" style={volleBreite} tableStyle={{ width: "100%" }}>
         <Column field="id" header="Beleg" />
         <Column field="abrechnungsjahr" header="Abrechnungsjahr" />
-        <Column header="Betrag" body={(beleg: Beleg) => `${beleg.betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`} />
+        <Column header="Betrag" body={(beleg: Beleg) => euro(beleg.betrag)} />
         <Column field="beschreibung" header="Beschreibung" />
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
-        <Column field="kostenart" header="Kostenart" />
-        <Column header="Haus" body={(beleg: Beleg) => hausAnzeige(beleg.gebaeudeId, beleg.gebaeudeKuerzel, gebaeude)} />
+        <Column header="Kostenart" body={(beleg: Beleg) => beleg.kostenart ?? "—"} />
+        <Column header="Abrechnungsrelevant" body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"} />
         <Column header="Mieter" field="mieterName" />
         <Column header="" body={(beleg: Beleg) => (
           <span style={{ display: "flex", gap: 8 }}>
@@ -1575,8 +1615,8 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
               setBeschreibung(beleg.beschreibung ?? "");
               setKostenart(beleg.kostenart);
               setKennzeichen(beleg.kennzeichen);
+              setAbrechnungsrelevant(beleg.abrechnungsrelevant);
               setMieterId(beleg.mieterId);
-              setGebaeudeId(beleg.gebaeudeId);
             }} />
             <Button label="Löschen" outlined severity="danger" onClick={async () => {
               try {
@@ -1592,8 +1632,129 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           </span>
         )} />
       </DataTable>
+      <Dialog
+        header="Belege-Übersicht"
+        visible={uebersichtOffen}
+        onHide={uebersichtSchliessen}
+        style={{ width: "min(1400px, 98vw)" }}
+        breakpoints={{ "1200px": "98vw", "640px": "98vw" }}
+        contentStyle={{ overflowX: "hidden", maxWidth: "100%" }}
+        modal
+        dismissableMask
+      >
+        <div style={{ width: "100%", maxWidth: "100%", overflowX: "hidden", boxSizing: "border-box" }}>
+          <p style={{ margin: "0 0 12px", color: "var(--text-color-secondary)" }}>
+            Belege sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter.
+            Am Jahresende Summe der abrechnungsrelevanten Beträge.
+          </p>
+          {uebersichtFehler && <Message severity="error" text={uebersichtFehler} style={{ marginBottom: 12, width: "100%" }} />}
+          <DataTable
+            value={uebersichtZeilen}
+            emptyMessage="Keine Belege"
+            dataKey="id"
+            style={{ width: "100%", maxWidth: "100%" }}
+            tableStyle={{ width: "100%", tableLayout: "fixed" }}
+          >
+            <Column field="abrechnungsjahr" header="Jahr" style={{ width: "8%" }} />
+            <Column
+              field="kennzeichen"
+              header="Kennzeichen"
+              style={{ width: "10%" }}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe"
+                ? <span style={{ fontWeight: 600 }}>Summe</span>
+                : (zeile.kennzeichen === "direkt" ? "Direkt" : "Indirekt")}
+            />
+            <Column
+              field="kostenart"
+              header="Kostenart"
+              style={{ width: "22%", overflowWrap: "anywhere" }}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.kostenart ?? "—")}
+            />
+            <Column
+              field="beschreibung"
+              header="Bemerkung"
+              style={{ width: "24%", overflowWrap: "anywhere" }}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.beschreibung || "—")}
+            />
+            <Column
+              field="mieterName"
+              header="Mieter"
+              style={{ width: "16%", overflowWrap: "anywhere" }}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.mieterName || "—")}
+            />
+            <Column
+              field="abrechnungsrelevant"
+              header={<span>Abrechnungs-<br />relevant</span>}
+              style={{ width: "8%" }}
+              body={(zeile: BelegUebersichtZeile) => zeile.zeile === "summe" ? "" : (zeile.abrechnungsrelevant ? "Ja" : "Nein")}
+            />
+            <Column
+              field="betrag"
+              header="Betrag"
+              style={{ width: "12%" }}
+              align="right"
+              alignHeader="right"
+              body={(zeile: BelegUebersichtZeile) => (
+                <span style={zeile.zeile === "summe" ? { fontWeight: 600 } : undefined}>{euro(zeile.betrag)}</span>
+              )}
+            />
+          </DataTable>
+        </div>
+      </Dialog>
     </section>
   );
+}
+
+/** Jahr → indirekt vor direkt → Kostenart (indirekt) bzw. Bemerkung (direkt) → Mieter; danach Jahressumme (nur abrechnungsrelevant). */
+function belegeUebersichtMitJahressummen(belege: Beleg[]): BelegUebersichtZeile[] {
+  const sortiert = [...belege].sort((links, rechts) => {
+    if (links.abrechnungsjahr !== rechts.abrechnungsjahr) {
+      return links.abrechnungsjahr - rechts.abrechnungsjahr;
+    }
+    if (links.kennzeichen !== rechts.kennzeichen) {
+      return links.kennzeichen === "indirekt" ? -1 : 1;
+    }
+    const artOderBemerkung = links.kennzeichen === "indirekt"
+      ? (links.kostenart ?? "").localeCompare(rechts.kostenart ?? "", "de")
+      : (links.beschreibung ?? "").localeCompare(rechts.beschreibung ?? "", "de");
+    if (artOderBemerkung !== 0) {
+      return artOderBemerkung;
+    }
+    const mieter = (links.mieterName ?? "").localeCompare(rechts.mieterName ?? "", "de");
+    if (mieter !== 0) {
+      return mieter;
+    }
+    return links.id - rechts.id;
+  });
+
+  const zeilen: BelegUebersichtZeile[] = [];
+  let jahr: number | null = null;
+  let jahressumme = 0;
+
+  function summeAnhaengen(abgeschlossenesJahr: number, summe: number) {
+    zeilen.push({
+      zeile: "summe",
+      id: `summe-${abgeschlossenesJahr}`,
+      abrechnungsjahr: abgeschlossenesJahr,
+      betrag: summe
+    });
+  }
+
+  for (const beleg of sortiert) {
+    if (jahr != null && beleg.abrechnungsjahr !== jahr) {
+      summeAnhaengen(jahr, jahressumme);
+      jahressumme = 0;
+    }
+    jahr = beleg.abrechnungsjahr;
+    if (beleg.abrechnungsrelevant) {
+      jahressumme += beleg.betrag;
+    }
+    zeilen.push({ zeile: "beleg", ...beleg });
+  }
+  if (jahr != null) {
+    summeAnhaengen(jahr, jahressumme);
+  }
+  return zeilen;
 }
 
 /** Breakout über die max-width, aber mit demselben Seitenabstand wie die App-Shell. */
@@ -1611,29 +1772,8 @@ function deutschesDatum(iso: string) {
   return `${tag}.${monat}.${jahr}`;
 }
 
-function hausKuerzelAusKostenart(kostenart: string | null) {
-  if (!kostenart) {
-    return null;
-  }
-  if (kostenart.endsWith(" HH")) {
-    return "HH";
-  }
-  if (kostenart.endsWith(" VH")) {
-    return "VH";
-  }
-  return null;
-}
-
-function hausAnzeige(gebaeudeId: number | null, kuerzel: string | null, haeuser: Gebaeude[]) {
-  if (gebaeudeId == null && !kuerzel) {
-    return "—";
-  }
-  const haus = haeuser.find((eintrag) => eintrag.id === gebaeudeId)
-    ?? haeuser.find((eintrag) => eintrag.kuerzel === kuerzel);
-  if (haus) {
-    return `${haus.kuerzel} · ${haus.beschreibung}`;
-  }
-  return kuerzel ?? "—";
+function euro(betrag: number) {
+  return `${betrag.toLocaleString("de-DE", { minimumFractionDigits: 2 })} €`;
 }
 
 function text(error: unknown) {

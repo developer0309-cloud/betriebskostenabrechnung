@@ -32,7 +32,7 @@ Jährliche Betriebskostenabrechnung für die eigenen Mieter. Die Fachsprache ste
 | Frontend-Build | Vite, npm, Node 24 |
 | API | REST, beschrieben mit OpenAPI |
 | Persistenz | Lokal H2 als Datei. Hibernate unter Blaze Persistence, Schema mit Flyway in Standard-SQL |
-| PDF | Apache PDFBox |
+| PDF | Apache PDFBox 3.0.8 |
 | Tests | JUnit 5 im Backend. Keine Frontend-Tests |
 
 PrimeReact Community ist bei gegebener Eligibility kostenfrei. Eine Einzelperson ist zulässig. Die Version bleibt offen, ohne Festlegung auf 10 oder 11. MIT-Releases (v10) bleiben MIT. Ab v11 ist eine Community-Lizenz mit Registrierung möglich. Das Theme ist Lara Teal. In PrimeReact 10 ist das die Datei `primereact/resources/themes/lara-light-teal/theme.css`.
@@ -70,9 +70,9 @@ Lokal mit Anmeldung. Benutzername und Passwort werden in der Quarkus-Applikation
 - Mieteinheiten werden nur gewählt. Sie werden nicht neu angelegt, geändert oder gelöscht.
 - Die Zuordnung von Kostenart zu Kostenschlüssel am Mietvertrag folgt später und ist nicht Teil von 0.1.0.
 - Kostenarten sind Katalogwerte mit Name und Beschreibung (`/api/kostenarten`, nur Lesen). Seed: Abwasserkosten HH, Abwasserkosten VH, Allgemeinstrom, BetriebsstromHzHH, BetriebsstromHzVH, Gebäudereinigung, Grundsteuer, Müllabfuhr, Niederschlagswasser, Strassenreinigung, Versicherungen, Wartung Rauchwarnmelder HH, Wartung Rauchwarnmelder VH, Wasserkosten HH, Wasserkosten VH.
-- Kosten sind Belege unter `/api/belege`. Ein Beleg hat eine technische Identifikation, Abrechnungsjahr, Betrag in EUR, eine optionale Beschreibung, eine Kostenart (FK auf den Katalog) und das Kennzeichen direkt oder indirekt. Die Oberfläche nennt den Bereich Kosten.
+- Kosten sind Belege unter `/api/belege`. Ein Beleg hat eine technische Identifikation, Abrechnungsjahr, Betrag in EUR (indirekt ≥ 0, direkt auch negativ), eine optionale Beschreibung, eine Kostenart (FK auf den Katalog; obligat bei indirekt, optional bei direkt), das Kennzeichen direkt oder indirekt und ob er abrechnungsrelevant ist (Standard ja; Anzeige Ja/Nein). Die Oberfläche nennt den Bereich Kosten.
 
-- Abrechnung erstellen (`POST /api/abrechnung/{jahr}/erstellen`) liefert neben Status, Protokoll und PDF transient `abrechnungsdaten` (Abrechnungsjahr, Zeitraum, Jahresdauer, Summen je Kostenart, Verträge mit Vorauszahlung des Mieters für das Jahr und vollständigen Umlage-Zwischenwerten), JSON-serialisierbar, nicht persistiert.
+- Abrechnung erstellen (`POST /api/abrechnung/{jahr}/erstellen`) liefert neben Status, Protokoll und PDF transient `abrechnungsdaten` (Abrechnungsjahr, Zeitraum, Jahresdauer, Summen je Kostenart inkl. abrechnungsrelevanter direkter Kosten, Verträge mit Vorauszahlung des Mieters für das Jahr und vollständigen Umlage-Zwischenwerten), JSON-serialisierbar, nicht persistiert. Das PDF beginnt mit dem Deckblatt „01 Gesamtergebnis“ (Betriebskosten, Vorauszahlungen, Umgelegt, Nachzahlung/Gutschrift; direkte Kosten sind in den Summen und Kostenanteilen enthalten).
 
 ## Persistenz
 

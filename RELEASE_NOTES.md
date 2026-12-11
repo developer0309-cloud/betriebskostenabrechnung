@@ -8,6 +8,11 @@ Versionierung nach SemVer.
 - Abrechnungsprüfung: Umlagen dieser Kostenarten nur Wohnfläche; Seed-Umlagen Vorderhaus.
 - Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
 - Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
+- Abrechnungs-PDF Deckblatt „Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis.
+- Beleg-Kennzeichen abrechnungsrelevant (Ja/Nein), Bestand und Erfassung standardmäßig Ja; pflegbar in Erfassung und Änderung.
+- Optionale Hauszuordnung am Beleg entfernt (Flyway V52); Belege-Übersicht und Pflege ohne Hausfeld.
+- Belege-Übersicht: Dialog unter Kostenbelege, sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter; Beträge sichtbar; Jahressumme nur aus abrechnungsrelevanten Beträgen.
+- Direkte Kosten (abrechnungsrelevante DIREKT-Belege) in Abrechnungsdaten und Deckblatt: Summe je Mieter, Schlüssel `direkt`, fließen in Betriebskosten/Umgelegt und Kostenanteil je Mietverhältnis.
 
 ## 0.5.0
 
