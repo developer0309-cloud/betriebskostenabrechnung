@@ -20,8 +20,9 @@ class BelegResourceTest {
                 .get("/api/belege/kostenarten")
                 .then()
                 .statusCode(200)
-                .body("", hasSize(5))
-                .body("[0].name", equalTo("Allgemeinstrom"));
+                .body("", hasSize(15))
+                .body("[0].name", equalTo("Abwasserkosten HH"))
+                .body("find { it.name == 'Allgemeinstrom' }.name", equalTo("Allgemeinstrom"));
 
         Integer id = given()
                 .header("Authorization", "Bearer " + token)
@@ -36,8 +37,21 @@ class BelegResourceTest {
                 .body("id", notNullValue())
                 .body("kostenart", equalTo("Allgemeinstrom"))
                 .body("kennzeichen", equalTo("indirekt"))
+                .body("abrechnungsrelevant", equalTo(true))
                 .extract()
                 .path("id");
+
+        given()
+                .header("Authorization", "Bearer " + token)
+                .contentType(ContentType.JSON)
+                .body("""
+                        {"abrechnungsjahr":2026,"betrag":10.00,"kostenart":"Allgemeinstrom","kennzeichen":"indirekt","abrechnungsrelevant":false}
+                        """)
+                .when()
+                .put("/api/belege/" + id)
+                .then()
+                .statusCode(200)
+                .body("abrechnungsrelevant", equalTo(false));
 
         given()
                 .header("Authorization", "Bearer " + token)

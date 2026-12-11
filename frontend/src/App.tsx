@@ -148,6 +148,7 @@ type Beleg = {
   beschreibung: string | null;
   kostenart: string;
   kennzeichen: "direkt" | "indirekt";
+  abrechnungsrelevant: boolean;
   mieterId: number | null;
   mieterName: string | null;
   gebaeudeId: number | null;
@@ -1413,6 +1414,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [beschreibung, setBeschreibung] = useState("");
   const [kostenart, setKostenart] = useState<string | null>(null);
   const [kennzeichen, setKennzeichen] = useState<"direkt" | "indirekt" | null>(null);
+  const [abrechnungsrelevant, setAbrechnungsrelevant] = useState(true);
   const [mieterId, setMieterId] = useState<number | null>(null);
   const [gebaeudeId, setGebaeudeId] = useState<number | null>(null);
   const [bearbeitung, setBearbeitung] = useState<number | null>(null);
@@ -1441,6 +1443,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
     setBeschreibung("");
     setKostenart(null);
     setKennzeichen(null);
+    setAbrechnungsrelevant(true);
     setMieterId(null);
     setGebaeudeId(null);
   }
@@ -1456,6 +1459,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           beschreibung,
           kostenart,
           kennzeichen,
+          abrechnungsrelevant,
           mieterId: direkt ? mieterId : null,
           gebaeudeId
         });
@@ -1537,6 +1541,18 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
           aria-label="Haus"
           showClear
         />
+        <Dropdown
+          value={abrechnungsrelevant}
+          options={[
+            { label: "Ja", value: true },
+            { label: "Nein", value: false }
+          ]}
+          optionLabel="label"
+          optionValue="value"
+          onChange={(e) => setAbrechnungsrelevant(e.value === true)}
+          placeholder="Abrechnungsrelevant"
+          aria-label="Abrechnungsrelevant"
+        />
         {kennzeichen === "direkt" && (
           <Dropdown
             value={mieterId}
@@ -1564,6 +1580,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
         <Column field="beschreibung" header="Beschreibung" />
         <Column header="Kennzeichen" body={(beleg: Beleg) => beleg.kennzeichen === "direkt" ? "Direkt" : "Indirekt"} />
         <Column field="kostenart" header="Kostenart" />
+        <Column header="Abrechnungsrelevant" body={(beleg: Beleg) => beleg.abrechnungsrelevant ? "Ja" : "Nein"} />
         <Column header="Haus" body={(beleg: Beleg) => hausAnzeige(beleg.gebaeudeId, beleg.gebaeudeKuerzel, gebaeude)} />
         <Column header="Mieter" field="mieterName" />
         <Column header="" body={(beleg: Beleg) => (
@@ -1575,6 +1592,7 @@ function Belege({ onFehler }: { onFehler: (meldung: string | null) => void }) {
               setBeschreibung(beleg.beschreibung ?? "");
               setKostenart(beleg.kostenart);
               setKennzeichen(beleg.kennzeichen);
+              setAbrechnungsrelevant(beleg.abrechnungsrelevant);
               setMieterId(beleg.mieterId);
               setGebaeudeId(beleg.gebaeudeId);
             }} />

@@ -37,6 +37,9 @@ public class Beleg extends PanacheEntityBase {
     @Column(nullable = false, length = 16)
     public Kostenkennzeichen kennzeichen;
 
+    @Column(nullable = false)
+    public boolean abrechnungsrelevant = true;
+
     @ManyToOne
     @JoinColumn(name = "mieter_id")
     public Mieter mieter;
