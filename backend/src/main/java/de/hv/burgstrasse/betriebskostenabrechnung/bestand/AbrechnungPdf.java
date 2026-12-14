@@ -7,7 +7,9 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +24,8 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
  * Erzeugt die Abrechnungs-PDF (A4-Querformat): Seite 1 Deckblatt „01 Gesamtergebnis“,
- * Seite 2 „02 Kostenverteilung“, Seite 3 „03 Prüfungen“.
+ * Seite 2 „02 Kostenverteilung“, Seite 3 „03 Prüfungen“, danach je relevante Mietvertrag
+ * eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge).
  */
 public final class AbrechnungPdf {
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -62,15 +65,30 @@ public final class AbrechnungPdf {
     private static final float TABLE_ROW_H = 14f;
     /** Spaltenbreiten Summe = contentW bei A4-Querformat mit MARGIN 36. */
     private static final float[] COL_W = {88f, 118f, 58f, 58f, 52f, 72f, 72f, 72f, 78f};
+    /**
+     * Einzelabrechnung: Kostenarten, Betrag, Schlüssel, Bezugsgröße, Gesamtbezugsgröße, Kostenteil
+     * (unkorrigiert), Korrekturfaktor, Kostenanteil.
+     */
+    private static final float[] EINZEL_COL_W = {118f, 70f, 78f, 72f, 88f, 110f, 78f, 78f};
+
+    private static final NumberFormat FAKTOR = NumberFormat.getNumberInstance(Locale.GERMANY);
+    private static final NumberFormat GESAMTBEZUG = NumberFormat.getNumberInstance(Locale.GERMANY);
 
     static {
         BETRAG.setMinimumFractionDigits(2);
         BETRAG.setMaximumFractionDigits(2);
+        FAKTOR.setMinimumFractionDigits(0);
+        FAKTOR.setMaximumFractionDigits(10);
+        GESAMTBEZUG.setMinimumFractionDigits(7);
+        GESAMTBEZUG.setMaximumFractionDigits(7);
     }
 
     private AbrechnungPdf() {}
 
-    /** PDF-Bytes mit Deckblatt, Kostenverteilung und Prüfungen aus {@link Abrechnungsdaten}. */
+    /**
+     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen und Einzelabrechnungen je
+     * Mietvertrag aus {@link Abrechnungsdaten}.
+     */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
         Objects.requireNonNull(daten, "daten");
         String adresse = liegenschaftAdresse == null || liegenschaftAdresse.isBlank()
@@ -87,6 +105,11 @@ public final class AbrechnungPdf {
             PDPage pruefungen = new PDPage(A4_LANDSCAPE);
             dokument.addPage(pruefungen);
             zeichnePruefungen(dokument, pruefungen, daten, adresse);
+            for (Abrechnungsdaten.Vertrag vertrag : daten.getVertraegeNachUebersicht()) {
+                PDPage einzel = new PDPage(A4_LANDSCAPE);
+                dokument.addPage(einzel);
+                zeichneEinzelabrechnung(dokument, einzel, daten, adresse, vertrag);
+            }
             dokument.save(ausgabe);
             return ausgabe.toByteArray();
         } catch (IOException ex) {
@@ -181,6 +204,15 @@ public final class AbrechnungPdf {
 
     static String formatBetrag(BigDecimal betrag) {
         return BETRAG.format(betrag == null ? BigDecimal.ZERO : betrag);
+    }
+
+    static String formatFaktor(BigDecimal faktor) {
+        return FAKTOR.format(faktor == null ? BigDecimal.ZERO : faktor);
+    }
+
+    /** Gesamtbezugsgröße stets mit genau 7 Nachkommastellen. */
+    static String formatGesamtbezugsgröße(BigDecimal betrag) {
+        return GESAMTBEZUG.format(betrag == null ? BigDecimal.ZERO : betrag);
     }
 
     private static void zeichneDeckblatt(
@@ -532,6 +564,293 @@ public final class AbrechnungPdf {
             float rechtsW = textWidth(regular, 9f, rechts);
             fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
         }
+    }
+
+    /**
+     * Eine Seite „Einzelabrechnung“ je Mietvertrag: Titel und Kopf mit Wohneinheit, Mieter und
+     * Nutzungszeitraum (Nutzungsdauer = Schnitt Abrechnungsjahr ∩ Mietvertragsgültigkeit).
+     */
+    private static void zeichneEinzelabrechnung(
+            PDDocument dokument,
+            PDPage seite,
+            Abrechnungsdaten daten,
+            String adresse,
+            Abrechnungsdaten.Vertrag vertrag)
+            throws IOException {
+        PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+        float pageW = seite.getMediaBox().getWidth();
+        float pageH = seite.getMediaBox().getHeight();
+        float contentW = pageW - 2 * MARGIN;
+
+        try (PDPageContentStream cs = new PDPageContentStream(dokument, seite)) {
+            float y = pageH - 48f;
+            fillText(cs, bold, 10f, MARGIN, y, "BETRIEBSKOSTENABRECHNUNG", TEAL);
+            String jahr = Integer.toString(daten.getAbrechnungsjahr());
+            float jahrW = textWidth(bold, 14f, jahr);
+            fillText(cs, bold, 14f, pageW - MARGIN - jahrW, y, jahr, NAVY);
+
+            y = pageH - 96f;
+            fillText(cs, bold, 28f, MARGIN, y, "Einzelabrechnung", NAVY);
+            String zeitraumLabel = "ABRECHNUNGSZEITRAUM";
+            String zeitraumWert = formatZeitraum(daten.getZeitraum());
+            String dauerText = "(" + daten.getJahresdauer() + " Tage)";
+            float zeitraumWertW = textWidth(regular, 12f, zeitraumWert);
+            float dauerW = textWidth(regular, 12f, dauerText);
+            float dauerGap = 12f;
+            float zeitraumBlockW = zeitraumWertW + dauerGap + dauerW;
+            float labelW = textWidth(bold, 9f, zeitraumLabel);
+            float blockW = Math.max(zeitraumBlockW, labelW);
+            fillText(cs, bold, 9f, pageW - MARGIN - blockW, y + 16f, zeitraumLabel, MUTED);
+            fillText(
+                    cs,
+                    regular,
+                    12f,
+                    pageW - MARGIN - blockW,
+                    y - 2f,
+                    zeitraumWert,
+                    NAVY);
+            fillText(
+                    cs,
+                    regular,
+                    12f,
+                    pageW - MARGIN - dauerW,
+                    y - 2f,
+                    dauerText,
+                    NAVY);
+
+            y = pageH - 128f;
+            if (!adresse.isEmpty()) {
+                fillText(cs, regular, 14f, MARGIN, y, adresse, MUTED);
+            }
+
+            float kopfTop = pageH - 168f;
+            float kopfH = 56f;
+            float gap = 14f;
+            float feldW = (contentW - 2f * gap) / 3f;
+            Nutzungsdauer nutzung = nutzungsdauer(vertrag, daten.getZeitraum());
+            int nutzungTage = nutzung.tage();
+            String[] labels = {"WOHNEINHEIT", "MIETER", "NUTZUNGSZEITRAUM"};
+            String[] werte = {
+                leerAlsStrich(vertrag.getMieteinheit()),
+                leerAlsStrich(vertrag.getMieter()),
+                formatNutzungszeitraum(nutzung.von(), nutzung.bis())
+            };
+            for (int i = 0; i < 3; i++) {
+                float x = MARGIN + i * (feldW + gap);
+                float feldY = kopfTop - kopfH;
+                roundedRect(cs, x, feldY, feldW, kopfH, RADIUS, TILE_GRAY, null);
+                fillText(cs, bold, 9f, x + 14f, feldY + kopfH - 20f, labels[i], MUTED);
+                if (i == 2 && nutzungTage > 0) {
+                    String tageText = "(" + nutzungTage + " Tage)";
+                    float tageW = textWidth(regular, 12f, tageText);
+                    float tageX = x + feldW - 14f - tageW;
+                    fillText(cs, regular, 12f, tageX, feldY + 16f, tageText, NAVY);
+                    float maxZeitraumW = Math.max(24f, tageX - (x + 14f) - 8f);
+                    String zeitraumText = kuerze(regular, 13f, werte[i], maxZeitraumW);
+                    fillText(cs, regular, 13f, x + 14f, feldY + 16f, zeitraumText, NAVY);
+                } else {
+                    String wert = kuerze(regular, 13f, werte[i], feldW - 28f);
+                    fillText(cs, regular, 13f, x + 14f, feldY + 16f, wert, NAVY);
+                }
+            }
+
+            float tableTop = kopfTop - kopfH - 18f;
+            float footerY = 32f;
+            float tileH = 70f;
+            float tileGap = 14f;
+            float tableBottomLimit = footerY + 22f + tileH + tileGap;
+            float tableBottom = zeichneEinzelabrechnungstabelle(
+                    cs, bold, regular, MARGIN, tableTop, contentW, tableBottomLimit, vertrag);
+
+            BigDecimal vorauszahlungen = vertrag.getVorauszahlung() == null
+                    ? BigDecimal.ZERO
+                    : vertrag.getVorauszahlung();
+            BigDecimal kostenanteil = vertrag.summeFinalerKostenanteile();
+            BigDecimal differenz = differenzBetrag(vorauszahlungen, kostenanteil);
+            String differenzTitel = differenzTitel(differenz);
+            BigDecimal differenzAnzeige = differenz.abs();
+            boolean gutschrift = differenz.compareTo(BigDecimal.ZERO) >= 0;
+
+            float tileW = (contentW - 2f * tileGap) / 3f;
+            float tileY = Math.max(footerY + 22f, tableBottom - tileGap - tileH);
+            float[] tileXs = {
+                MARGIN, MARGIN + tileW + tileGap, MARGIN + 2f * (tileW + tileGap)
+            };
+            zeichneKachel(
+                    cs,
+                    bold,
+                    regular,
+                    tileXs[0],
+                    tileY,
+                    tileW,
+                    tileH,
+                    "Vorauszahlungen",
+                    vorauszahlungen,
+                    TILE_GRAY,
+                    MUTED,
+                    NAVY);
+            zeichneKachel(
+                    cs,
+                    bold,
+                    regular,
+                    tileXs[1],
+                    tileY,
+                    tileW,
+                    tileH,
+                    "Kostenanteil",
+                    kostenanteil,
+                    TILE_GRAY,
+                    MUTED,
+                    NAVY);
+            zeichneKachel(
+                    cs,
+                    bold,
+                    regular,
+                    tileXs[2],
+                    tileY,
+                    tileW,
+                    tileH,
+                    differenzTitel,
+                    differenzAnzeige,
+                    gutschrift ? TILE_GREEN : TILE_ROSE,
+                    gutschrift ? TEAL : ROSE,
+                    gutschrift ? TEAL : ROSE);
+
+            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+            cs.setLineWidth(0.8f);
+            cs.moveTo(MARGIN, footerY + 14f);
+            cs.lineTo(pageW - MARGIN, footerY + 14f);
+            cs.stroke();
+            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
+                    + "Abrechnungsjahr "
+                    + daten.getAbrechnungsjahr();
+            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
+            String rechts = "Einzelabrechnung";
+            float rechtsW = textWidth(regular, 9f, rechts);
+            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+        }
+    }
+
+    /**
+     * Tabelle der umgelegten Kostenarten eines Mietvertrags: Betrag, Schlüssel, Bezugsgrößen,
+     * unkorregierter Kostenteil, Korrekturfaktor und finaler Kostenanteil; Summenzeile über die
+     * finalen Kostenanteile.
+     *
+     * @return Unterkante der letzten gezeichneten Zeile (Summenzeile bzw. letzte Datenzeile)
+     */
+    private static float zeichneEinzelabrechnungstabelle(
+            PDPageContentStream cs,
+            PDType1Font bold,
+            PDType1Font regular,
+            float x,
+            float top,
+            float contentW,
+            float bottomLimit,
+            Abrechnungsdaten.Vertrag vertrag)
+            throws IOException {
+        float[] colW = einzelSpaltenbreiten(contentW);
+        String[] headers = {
+            "Kostenarten",
+            "Betrag",
+            "Schlüssel",
+            "Bezugsgröße",
+            "Gesamtbezugsgröße",
+            "Kostenteil (unkorrigiert)",
+            "Korrekturfaktor",
+            "Kostenanteil"
+        };
+        boolean[] rechtsBuendig = {false, true, false, true, true, true, true, true};
+
+        float y = top - TABLE_ROW_H;
+        roundedRect(cs, x, y, contentW, TABLE_ROW_H, 0f, TABLE_HEADER_BG, null);
+        zeichneTabellenzeile(cs, bold, x, y + 4f, colW, headers, rechtsBuendig, MUTED);
+        cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+        cs.setLineWidth(0.6f);
+        cs.moveTo(x, y);
+        cs.lineTo(x + contentW, y);
+        cs.stroke();
+
+        List<Abrechnungsdaten.KostenartUmlage> zeilen = kostenartenDesVertrags(vertrag);
+        float datenLimit = bottomLimit + TABLE_ROW_H + 2f;
+        int row = 0;
+        for (Abrechnungsdaten.KostenartUmlage umlage : zeilen) {
+            float rowY = y - TABLE_ROW_H;
+            if (rowY < datenLimit) {
+                break;
+            }
+            y = rowY;
+            if (row % 2 == 1) {
+                roundedRect(cs, x, y, contentW, TABLE_ROW_H, 0f, TABLE_ROW_ALT, null);
+            }
+            String[] zellen = {
+                leerAlsStrich(umlage.kostenart()),
+                formatBetrag(umlage.belegbetrag()),
+                leerAlsStrich(umlage.umlageschluessel()),
+                formatBetrag(umlage.individuelleBezugsgröße()),
+                formatGesamtbezugsgröße(umlage.gesamtbezugsgröße()),
+                formatBetrag(umlage.vorlaeufigerKostenanteil()),
+                formatFaktor(umlage.korrekturfaktor()),
+                formatBetrag(umlage.finalerKostenanteil())
+            };
+            zeichneTabellenzeile(cs, regular, x, y + 4f, colW, zellen, rechtsBuendig, NAVY);
+            row++;
+        }
+
+        float sumY = y - TABLE_ROW_H;
+        if (sumY >= bottomLimit) {
+            cs.setStrokingColor(NAVY[0], NAVY[1], NAVY[2]);
+            cs.setLineWidth(1.1f);
+            cs.moveTo(x, y);
+            cs.lineTo(x + contentW, y);
+            cs.stroke();
+            roundedRect(cs, x, sumY, contentW, TABLE_ROW_H, 0f, TABLE_HEADER_BG, null);
+            String[] summenZellen = {
+                "Summe",
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                formatBetrag(vertrag.summeFinalerKostenanteile())
+            };
+            zeichneTabellenzeile(cs, bold, x, sumY + 4f, colW, summenZellen, rechtsBuendig, NAVY);
+            return sumY;
+        }
+        return y;
+    }
+
+    /** Umgelegte Kostenarten eines Vertrags, alphabetisch (case-insensitive). */
+    static List<Abrechnungsdaten.KostenartUmlage> kostenartenDesVertrags(
+            Abrechnungsdaten.Vertrag vertrag) {
+        if (vertrag == null) {
+            return List.of();
+        }
+        List<Abrechnungsdaten.KostenartUmlage> zeilen = new ArrayList<>(vertrag.getKostenarten());
+        zeilen.sort(Comparator.comparing(
+                u -> u.kostenart() == null ? "" : u.kostenart(), String.CASE_INSENSITIVE_ORDER));
+        return zeilen;
+    }
+
+    private static float[] einzelSpaltenbreiten(float contentW) {
+        float summe = 0f;
+        for (float w : EINZEL_COL_W) {
+            summe += w;
+        }
+        float faktor = contentW / summe;
+        float[] angepasst = new float[EINZEL_COL_W.length];
+        float verbraucht = 0f;
+        for (int i = 0; i < EINZEL_COL_W.length; i++) {
+            if (i == EINZEL_COL_W.length - 1) {
+                angepasst[i] = contentW - verbraucht;
+            } else {
+                angepasst[i] = EINZEL_COL_W[i] * faktor;
+                verbraucht += angepasst[i];
+            }
+        }
+        return angepasst;
     }
 
     private static void zeichnePruefungskachel(
@@ -1088,9 +1407,53 @@ public final class AbrechnungPdf {
     }
 
     private static String formatZeitraum(Abrechnungsdaten.Zeitraum zeitraum) {
-        if (zeitraum == null || zeitraum.von() == null || zeitraum.bis() == null) {
+        if (zeitraum == null) {
             return "";
         }
-        return zeitraum.von().format(DATUM) + " - " + zeitraum.bis().format(DATUM);
+        return formatNutzungszeitraum(zeitraum.von(), zeitraum.bis());
+    }
+
+    private static String formatNutzungszeitraum(LocalDate von, LocalDate bis) {
+        if (von == null && bis == null) {
+            return "-";
+        }
+        return formatDatum(von) + " - " + formatDatum(bis);
+    }
+
+    /**
+     * Nutzungsdauer = Schnitt Abrechnungsjahr ∩ Mietvertragsgültigkeit (inklusive beider Enden).
+     * Ohne Schnitt: leerer Zeitraum mit 0 Tagen.
+     */
+    static Nutzungsdauer nutzungsdauer(
+            Abrechnungsdaten.Vertrag vertrag, Abrechnungsdaten.Zeitraum jahr) {
+        if (vertrag == null
+                || jahr == null
+                || vertrag.getVon() == null
+                || vertrag.getBis() == null
+                || jahr.von() == null
+                || jahr.bis() == null) {
+            return new Nutzungsdauer(null, null);
+        }
+        LocalDate von = vertrag.getVon().isAfter(jahr.von()) ? vertrag.getVon() : jahr.von();
+        LocalDate bis = vertrag.getBis().isBefore(jahr.bis()) ? vertrag.getBis() : jahr.bis();
+        if (von.isAfter(bis)) {
+            return new Nutzungsdauer(null, null);
+        }
+        return new Nutzungsdauer(von, bis);
+    }
+
+    /** Anzahl Tage inklusive Start- und Enddatum; ungültig/leer → 0. */
+    static int nutzungsTage(LocalDate von, LocalDate bis) {
+        if (von == null || bis == null || von.isAfter(bis)) {
+            return 0;
+        }
+        return (int) ChronoUnit.DAYS.between(von, bis) + 1;
+    }
+
+    /** Schnittzeitraum für den Kopf der Einzelabrechnung. */
+    record Nutzungsdauer(LocalDate von, LocalDate bis) {
+        int tage() {
+            return nutzungsTage(von, bis);
+        }
     }
 }

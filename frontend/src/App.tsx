@@ -431,7 +431,7 @@ function Login({ onErfolg }: { onErfolg: () => void }) {
   }
 
   return (
-    <form onSubmit={senden} style={{ maxWidth: 360, margin: "var(--app-login-top) auto", display: "grid", gap: "var(--app-form-gap)", padding: "var(--app-page-padding)" }}>
+    <form className="login-form" onSubmit={senden} style={{ maxWidth: 360, margin: "var(--app-login-top) auto", display: "grid", gap: "var(--app-form-gap)", padding: "var(--app-page-padding)" }}>
       <h1 style={{ fontSize: "var(--app-title-size)", margin: 0 }}>Anmeldung</h1>
       {fehler && <Message severity="error" text={fehler} />}
       <label>

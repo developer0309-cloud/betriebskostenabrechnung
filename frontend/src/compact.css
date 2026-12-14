@@ -72,6 +72,19 @@ body {
   border-radius: var(--border-radius);
 }
 
+/* Login: Passwort inkl. Toggle exakt so breit wie Benutzername (InputText) */
+.login-form .p-password,
+.login-form .p-password .p-icon-field {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.login-form .p-password .p-password-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .p-dropdown .p-dropdown-label,
 .p-multiselect .p-multiselect-label {
   padding: 0.5rem 0.625rem;

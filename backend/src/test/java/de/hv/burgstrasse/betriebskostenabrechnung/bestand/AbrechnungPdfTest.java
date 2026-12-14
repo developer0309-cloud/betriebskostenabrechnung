@@ -66,7 +66,7 @@ class AbrechnungPdfTest {
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            assertEquals(3, dokument.getNumberOfPages());
+            assertEquals(4, dokument.getNumberOfPages());
             PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
@@ -85,11 +85,70 @@ class AbrechnungPdfTest {
                     "Prüfungen muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), seite3.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), seite3.getHeight(), 0.01f);
+            PDRectangle seite4 = dokument.getPage(3).getMediaBox();
+            assertTrue(
+                    seite4.getWidth() > seite4.getHeight(),
+                    "Einzelabrechnung muss A4-Querformat sein");
+            assertEquals(PDRectangle.A4.getHeight(), seite4.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getWidth(), seite4.getHeight(), 0.01f);
             String text = new PDFTextStripper().getText(dokument);
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
             assertTrue(text.contains("03 Prüfungen"));
             assertTrue(text.contains("03  /  Prüfungen"));
+            assertTrue(text.contains("Einzelabrechnung"));
+            PDFTextStripper einzelStripper = new PDFTextStripper();
+            einzelStripper.setStartPage(4);
+            einzelStripper.setEndPage(4);
+            String textSeite4 = einzelStripper.getText(dokument);
+            assertTrue(textSeite4.contains("Einzelabrechnung"));
+            assertTrue(textSeite4.contains("ABRECHNUNGSZEITRAUM"));
+            assertEquals(365, daten.getJahresdauer());
+            assertTrue(textSeite4.contains("WOHNEINHEIT"));
+            assertTrue(textSeite4.contains("MIETER"));
+            assertTrue(textSeite4.contains("NUTZUNGSZEITRAUM"));
+            assertTrue(textSeite4.contains("HH · 1. OG"));
+            assertTrue(textSeite4.contains("Anna Test"));
+            assertTrue(textSeite4.contains("01.01.2025"));
+            assertTrue(textSeite4.contains("31.12.2025"));
+            assertTrue(textSeite4.contains("(365 Tage)")); // Abrechnungszeitraumdauer und Nutzungszeitraum
+            AbrechnungPdf.Nutzungsdauer nutzung =
+                    AbrechnungPdf.nutzungsdauer(vertrag, daten.getZeitraum());
+            assertEquals(LocalDate.of(2025, 1, 1), nutzung.von());
+            assertEquals(LocalDate.of(2025, 12, 31), nutzung.bis());
+            assertEquals(365, nutzung.tage());
+            assertTrue(textSeite4.contains("Kostenarten"));
+            assertTrue(textSeite4.contains("Betrag"));
+            assertTrue(textSeite4.contains("Schlüssel"));
+            assertTrue(textSeite4.contains("Bezugsgröße"));
+            assertTrue(textSeite4.contains("Gesamtbezugsgröße"));
+            assertTrue(textSeite4.contains("Kostenteil (unkorrigiert)"));
+            assertTrue(textSeite4.contains("Korrekturfaktor"));
+            assertTrue(textSeite4.contains("Kostenanteil"));
+            assertTrue(textSeite4.contains("Wasserkosten HH"));
+            assertTrue(textSeite4.contains("Wohnfläche"));
+            assertTrue(textSeite4.contains("100,00"));
+            assertTrue(textSeite4.contains("44,39"));
+            assertTrue(textSeite4.contains("128,7300000"));
+            assertEquals(
+                    "128,7300000",
+                    AbrechnungPdf.formatGesamtbezugsgröße(new BigDecimal("128.73")));
+            assertEquals(
+                    "0,0000000", AbrechnungPdf.formatGesamtbezugsgröße(BigDecimal.ZERO));
+            assertTrue(textSeite4.contains("40,00"));
+            assertTrue(textSeite4.contains("Summe"));
+            assertTrue(textSeite4.contains("Vorauszahlungen"));
+            assertTrue(textSeite4.contains("25,00"));
+            assertTrue(textSeite4.contains("15,00")); // |25 − 40|
+            assertTrue(textSeite4.contains("Nachzahlung")); // VZ − Kostenanteil < 0
+            assertEquals(
+                    0,
+                    AbrechnungPdf.differenzBetrag(new BigDecimal("25.00"), new BigDecimal("40.00"))
+                            .compareTo(new BigDecimal("-15.00")));
+            assertEquals(1, AbrechnungPdf.kostenartenDesVertrags(vertrag).size());
+            assertEquals(
+                    0,
+                    vertrag.summeFinalerKostenanteile().compareTo(new BigDecimal("40.00")));
             PDFTextStripper pruefungenStripper = new PDFTextStripper();
             pruefungenStripper.setStartPage(3);
             pruefungenStripper.setEndPage(3);
@@ -433,6 +492,16 @@ class AbrechnungPdfTest {
             assertTrue(textSeite3.contains("Offene Betriebskosten"));
             assertTrue(textSeite3.contains("15,00"));
             assertTrue(textSeite3.contains("5,00"));
+            PDFTextStripper einzelStripper = new PDFTextStripper();
+            einzelStripper.setStartPage(4);
+            einzelStripper.setEndPage(4);
+            String textSeite4 = einzelStripper.getText(dokument);
+            assertTrue(textSeite4.contains("Vorauszahlungen"));
+            assertTrue(textSeite4.contains("Kostenanteil"));
+            assertTrue(textSeite4.contains("20,00"));
+            assertTrue(textSeite4.contains("5,00"));
+            assertTrue(textSeite4.contains("15,00"));
+            assertTrue(textSeite4.contains("Gutschrift")); // VZ − Kostenanteil > 0
         }
     }
 
@@ -507,7 +576,37 @@ class AbrechnungPdfTest {
 
         String text;
         try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
+            assertEquals(5, dokument.getNumberOfPages());
             text = new PDFTextStripper().getText(dokument);
+            PDFTextStripper vhStripper = new PDFTextStripper();
+            vhStripper.setStartPage(4);
+            vhStripper.setEndPage(4);
+            String textVh = vhStripper.getText(dokument);
+            assertTrue(textVh.contains("Einzelabrechnung"));
+            assertTrue(textVh.contains("WOHNEINHEIT"));
+            assertTrue(textVh.contains("VH · EG"));
+            assertTrue(textVh.contains("Bert VH"));
+            assertTrue(textVh.contains("01.01.2025"));
+            assertTrue(textVh.contains("31.12.2025"));
+            assertTrue(textVh.contains("(365 Tage)"));
+            PDFTextStripper hhStripper = new PDFTextStripper();
+            hhStripper.setStartPage(5);
+            hhStripper.setEndPage(5);
+            String textHh = hhStripper.getText(dokument);
+            assertTrue(textHh.contains("Einzelabrechnung"));
+            assertTrue(textHh.contains("HH · 1. OG"));
+            assertTrue(textHh.contains("Anna HH"));
+            // Schnitt Abrechnungsjahr ∩ Vertrag: 01.01.2025–31.12.2025 (nicht Roh-Von/Bis)
+            assertTrue(textHh.contains("01.01.2025"));
+            assertTrue(textHh.contains("31.12.2025"));
+            assertTrue(!textHh.contains("01.06.2024"));
+            assertTrue(!textHh.contains("31.12.2026"));
+            AbrechnungPdf.Nutzungsdauer hhNutzung =
+                    AbrechnungPdf.nutzungsdauer(hh, daten.getZeitraum());
+            assertEquals(LocalDate.of(2025, 1, 1), hhNutzung.von());
+            assertEquals(LocalDate.of(2025, 12, 31), hhNutzung.bis());
+            assertEquals(365, hhNutzung.tage());
+            assertTrue(textHh.contains("(365 Tage)"));
         }
         assertTrue(text.contains("Abrechnung je Mietverhältnis"));
         assertTrue(text.contains("Bert VH"));
