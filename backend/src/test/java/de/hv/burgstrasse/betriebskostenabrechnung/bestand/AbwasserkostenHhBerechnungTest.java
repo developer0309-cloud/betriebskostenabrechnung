@@ -92,7 +92,8 @@ class AbwasserkostenHhBerechnungTest {
         beleg(2025, "129.90");
 
         Protokoll protokoll = new Protokoll();
-        berechnung.berechnen(2025, protokoll, aktiveImJahr(2025));
+        Abrechnungsdaten daten = new Abrechnungsdaten(2025);
+        berechnung.berechnen(2025, protokoll, aktiveImJahr(2025), daten);
         String text = protokoll.text();
 
         BigDecimal flaecheA = new BigDecimal("44.39");
@@ -115,11 +116,23 @@ class AbwasserkostenHhBerechnungTest {
         BigDecimal faktor = BigDecimal.ONE.setScale(AbwasserkostenHhBerechnung.ANTEIL_SKALA);
         BigDecimal finalA = anteilA.multiply(faktor).setScale(AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
         BigDecimal finalB = anteilB.multiply(faktor).setScale(AbwasserkostenHhBerechnung.FINAL_ANTEIL_SKALA, RoundingMode.DOWN);
+        BigDecimal finaleSumme = finalA.add(finalB);
         assertTrue(text.contains("Korrekturfaktor Abwasserkosten HH: " + faktor.toPlainString()));
         assertTrue(text.contains(
                 "finale Gesamtsumme Abwasserkosten HH: "
-                        + finalA.add(finalB).toPlainString()
+                        + finaleSumme.toPlainString()
                         + " EUR"));
+        assertTrue(text.contains("über Direkte Kosten"));
+        assertEquals(
+                0,
+                daten.getUmlagenNachKostenart()
+                        .get(AbwasserkostenHhBerechnung.KOSTENART_NAME)
+                        .compareTo(finaleSumme));
+        assertEquals(
+                0,
+                daten.getUmgelegtNachKostenart()
+                        .get(AbwasserkostenHhBerechnung.KOSTENART_NAME)
+                        .compareTo(finaleSumme));
     }
 
     @Test

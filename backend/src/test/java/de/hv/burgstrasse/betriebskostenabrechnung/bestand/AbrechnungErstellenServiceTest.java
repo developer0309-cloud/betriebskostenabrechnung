@@ -49,14 +49,30 @@ class AbrechnungErstellenServiceTest {
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
         assertTrue(new String(pdf, StandardCharsets.US_ASCII).startsWith("%PDF-"));
         try (org.apache.pdfbox.pdmodel.PDDocument dokument = org.apache.pdfbox.Loader.loadPDF(pdf)) {
-            assertEquals(2, dokument.getNumberOfPages());
+            assertEquals(3, dokument.getNumberOfPages());
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(dokument);
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
+            assertTrue(text.contains("03 Prüfungen"));
             assertTrue(text.contains("BETRIEBSKOSTENABRECHNUNG"));
             assertTrue(text.contains("Burgstraße 37"));
             assertTrue(text.contains("01  /  Gesamtergebnis"));
             assertTrue(text.contains("02  /  Kostenverteilung"));
+            assertTrue(text.contains("03  /  Prüfungen"));
+            org.apache.pdfbox.text.PDFTextStripper seite3 =
+                    new org.apache.pdfbox.text.PDFTextStripper();
+            seite3.setStartPage(3);
+            seite3.setEndPage(3);
+            String textSeite3 = seite3.getText(dokument);
+            assertTrue(textSeite3.contains("Betriebskosten"));
+            assertTrue(textSeite3.contains("Vorauszahlungen"));
+            assertTrue(textSeite3.contains("Nachzahlungen"));
+            assertTrue(textSeite3.contains("Gutschriften"));
+            assertTrue(textSeite3.contains("Offene Betriebskosten"));
+            assertTrue(textSeite3.contains("Rechnerische Abstimmung"));
+            assertTrue(textSeite3.contains("Kontrollrechnung"));
+            assertTrue(textSeite3.contains("0,00"));
+            assertTrue(textSeite3.contains("EUR"));
         }
     }
 

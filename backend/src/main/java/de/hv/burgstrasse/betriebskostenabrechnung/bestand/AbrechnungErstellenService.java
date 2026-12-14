@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Erstellt die Betriebskostenabrechnung: Protokoll, Abrechnungsdaten und PDF
- * (Deckblatt „01 Gesamtergebnis“, Seite „02 Kostenverteilung“).
+ * (Deckblatt „01 Gesamtergebnis“, „02 Kostenverteilung“, „03 Prüfungen“).
  */
 @ApplicationScoped
 public class AbrechnungErstellenService {

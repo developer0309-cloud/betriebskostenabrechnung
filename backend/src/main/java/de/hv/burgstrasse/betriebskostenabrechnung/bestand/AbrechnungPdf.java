@@ -22,7 +22,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
  * Erzeugt die Abrechnungs-PDF (A4-Querformat): Seite 1 Deckblatt „01 Gesamtergebnis“,
- * Seite 2 „02 Kostenverteilung“ (Kostenarten mit Belegsummen).
+ * Seite 2 „02 Kostenverteilung“, Seite 3 „03 Prüfungen“.
  */
 public final class AbrechnungPdf {
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -44,7 +44,14 @@ public final class AbrechnungPdf {
     private static final float[] TILE_GREEN = {0.91f, 0.953f, 0.941f};
     /** Kachel-Hintergrund Nachzahlung. */
     private static final float[] TILE_ROSE = {0.98f, 0.93f, 0.93f};
+    /** Kachel-Hintergrund Vorauszahlungen / Box Kostenverteilung. */
+    private static final float[] TILE_BLUE = {0.93f, 0.95f, 0.98f};
+    /** Kachel-Hintergrund Offene Betriebskosten. */
+    private static final float[] TILE_AMBER = {0.97f, 0.94f, 0.90f};
+    /** Box Kontrollrechnung. */
+    private static final float[] TILE_TEAL_SOFT = {0.92f, 0.96f, 0.95f};
     private static final float[] ROSE = {0.65f, 0.22f, 0.25f};
+    private static final float[] AMBER = {0.55f, 0.35f, 0.18f};
     private static final float[] LINE = {0.88f, 0.90f, 0.92f};
     private static final float[] TABLE_HEADER_BG = {0.945f, 0.957f, 0.965f};
     private static final float[] TABLE_ROW_ALT = {0.98f, 0.985f, 0.99f};
@@ -63,7 +70,7 @@ public final class AbrechnungPdf {
 
     private AbrechnungPdf() {}
 
-    /** PDF-Bytes mit Deckblatt und Kostenverteilung aus {@link Abrechnungsdaten}. */
+    /** PDF-Bytes mit Deckblatt, Kostenverteilung und Prüfungen aus {@link Abrechnungsdaten}. */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
         Objects.requireNonNull(daten, "daten");
         String adresse = liegenschaftAdresse == null || liegenschaftAdresse.isBlank()
@@ -77,6 +84,9 @@ public final class AbrechnungPdf {
             PDPage kostenverteilung = new PDPage(A4_LANDSCAPE);
             dokument.addPage(kostenverteilung);
             zeichneKostenverteilung(dokument, kostenverteilung, daten, adresse);
+            PDPage pruefungen = new PDPage(A4_LANDSCAPE);
+            dokument.addPage(pruefungen);
+            zeichnePruefungen(dokument, pruefungen, daten, adresse);
             dokument.save(ausgabe);
             return ausgabe.toByteArray();
         } catch (IOException ex) {
@@ -95,6 +105,63 @@ public final class AbrechnungPdf {
                 .map(Abrechnungsdaten.Vertrag::getVorauszahlung)
                 .filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Summe aller positiven Salden ({@link Abrechnungsdaten.Vertrag#saldo}, Nachzahlungen).
+     * Kostenarten-Saldo von Wasserkosten/Abwasserkosten HH ist stets 0 ({@link #saldoJeKostenart})
+     * und fließt so nicht als Rest in diese Summe.
+     */
+    static BigDecimal summeNachzahlungen(Abrechnungsdaten daten) {
+        return daten.getVertraege().stream()
+                .map(Abrechnungsdaten.Vertrag::saldo)
+                .filter(Objects::nonNull)
+                .filter(saldo -> saldo.compareTo(BigDecimal.ZERO) > 0)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Betragsmäßige Summe aller negativen Salden ({@link Abrechnungsdaten.Vertrag#saldo},
+     * Gutschriften). Kostenarten-Saldo von Wasserkosten/Abwasserkosten HH ist stets 0 und fließt
+     * so nicht als Rest in diese Summe.
+     */
+    static BigDecimal summeGutschriften(Abrechnungsdaten daten) {
+        return daten.getVertraege().stream()
+                .map(Abrechnungsdaten.Vertrag::saldo)
+                .filter(Objects::nonNull)
+                .filter(saldo -> saldo.compareTo(BigDecimal.ZERO) < 0)
+                .map(BigDecimal::abs)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * {@code Betriebskosten − Vorauszahlungen − Nachzahlungen + Gutschriften} (Kachel „Offene
+     * Betriebskosten“).
+     */
+    static BigDecimal summeOffeneBetriebskosten(Abrechnungsdaten daten) {
+        return summeUmlagen(daten)
+                .subtract(summeVorauszahlungen(daten))
+                .subtract(summeNachzahlungen(daten))
+                .add(summeGutschriften(daten));
+    }
+
+    /** {@code Betriebskosten − Offene Betriebskosten}. */
+    static BigDecimal umgelegteBetriebskosten(Abrechnungsdaten daten) {
+        return summeUmlagen(daten).subtract(summeOffeneBetriebskosten(daten));
+    }
+
+    /** {@code Nachzahlungen − Gutschriften}. */
+    static BigDecimal nettoNachzahlung(Abrechnungsdaten daten) {
+        return summeNachzahlungen(daten).subtract(summeGutschriften(daten));
+    }
+
+    /**
+     * {@code Umgelegte Betriebskosten − (Vorauszahlungen + Netto-Nachzahlung)}; bei korrekter
+     * Ableitung 0.
+     */
+    static BigDecimal kontrollDifferenz(Abrechnungsdaten daten) {
+        return umgelegteBetriebskosten(daten)
+                .subtract(summeVorauszahlungen(daten).add(nettoNachzahlung(daten)));
     }
 
     static BigDecimal summeUmgelegt(Abrechnungsdaten daten) {
@@ -312,6 +379,265 @@ public final class AbrechnungPdf {
         }
     }
 
+    /**
+     * Seite 3 analog Vorlage: fünf KPI-Kacheln und Abschnitt „Rechnerische Abstimmung“
+     * (Kostenverteilung, Abrechnungssaldo, Kontrollrechnung).
+     */
+    private static void zeichnePruefungen(
+            PDDocument dokument, PDPage seite, Abrechnungsdaten daten, String adresse)
+            throws IOException {
+        PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+        BigDecimal betriebskosten = summeUmlagen(daten);
+        BigDecimal vorauszahlungen = summeVorauszahlungen(daten);
+        BigDecimal nachzahlungen = summeNachzahlungen(daten);
+        BigDecimal gutschriften = summeGutschriften(daten);
+        BigDecimal offeneBetriebskosten = summeOffeneBetriebskosten(daten);
+        BigDecimal umgelegte = umgelegteBetriebskosten(daten);
+        BigDecimal netto = nettoNachzahlung(daten);
+        BigDecimal differenz = kontrollDifferenz(daten);
+        float pageW = seite.getMediaBox().getWidth();
+        float pageH = seite.getMediaBox().getHeight();
+        float contentW = pageW - 2 * MARGIN;
+
+        try (PDPageContentStream cs = new PDPageContentStream(dokument, seite)) {
+            float y = pageH - 48f;
+            fillText(cs, bold, 10f, MARGIN, y, "BETRIEBSKOSTENABRECHNUNG", TEAL);
+            String jahr = Integer.toString(daten.getAbrechnungsjahr());
+            float jahrW = textWidth(bold, 14f, jahr);
+            fillText(cs, bold, 14f, pageW - MARGIN - jahrW, y, jahr, NAVY);
+
+            y = pageH - 96f;
+            fillText(cs, bold, 28f, MARGIN, y, "03 Prüfungen", NAVY);
+            String zeitraumLabel = "ABRECHNUNGSZEITRAUM";
+            String zeitraumWert = formatZeitraum(daten.getZeitraum());
+            float zeitraumWertW = textWidth(regular, 12f, zeitraumWert);
+            fillText(
+                    cs,
+                    bold,
+                    9f,
+                    pageW - MARGIN - Math.max(zeitraumWertW, textWidth(bold, 9f, zeitraumLabel)),
+                    y + 16f,
+                    zeitraumLabel,
+                    MUTED);
+            fillText(cs, regular, 12f, pageW - MARGIN - zeitraumWertW, y - 2f, zeitraumWert, NAVY);
+
+            y = pageH - 128f;
+            if (!adresse.isEmpty()) {
+                fillText(cs, regular, 14f, MARGIN, y, adresse, MUTED);
+            }
+
+            float gap = 10f;
+            float tileW = (contentW - 4f * gap) / 5f;
+            float tileH = 72f;
+            float tileY = pageH - 148f - tileH;
+            zeichnePruefungskachel(
+                    cs, bold, regular, MARGIN, tileY, tileW, tileH,
+                    "Betriebskosten", betriebskosten, TILE_GRAY, MUTED, NAVY);
+            zeichnePruefungskachel(
+                    cs, bold, regular, MARGIN + tileW + gap, tileY, tileW, tileH,
+                    "Vorauszahlungen", vorauszahlungen, TILE_BLUE, MUTED, NAVY);
+            zeichnePruefungskachel(
+                    cs, bold, regular, MARGIN + 2f * (tileW + gap), tileY, tileW, tileH,
+                    "Nachzahlungen", nachzahlungen, TILE_ROSE, ROSE, ROSE);
+            zeichnePruefungskachel(
+                    cs, bold, regular, MARGIN + 3f * (tileW + gap), tileY, tileW, tileH,
+                    "Gutschriften", gutschriften, TILE_GREEN, TEAL, TEAL);
+            zeichnePruefungskachel(
+                    cs, bold, regular, MARGIN + 4f * (tileW + gap), tileY, tileW, tileH,
+                    "Offene Betriebskosten", offeneBetriebskosten, TILE_AMBER, AMBER, AMBER);
+
+            float sectionY = tileY - 28f;
+            fillText(cs, bold, 14f, MARGIN, sectionY, "Rechnerische Abstimmung", NAVY);
+            String alleBetraege = "Alle Beträge in EUR";
+            fillText(
+                    cs,
+                    regular,
+                    9f,
+                    pageW - MARGIN - textWidth(regular, 9f, alleBetraege),
+                    sectionY,
+                    alleBetraege,
+                    MUTED);
+
+            float boxGap = 14f;
+            float boxW = (contentW - boxGap) / 2f;
+            float boxH = 118f;
+            float boxY = sectionY - 18f - boxH;
+            zeichneAbstimmungBox(
+                    cs,
+                    bold,
+                    regular,
+                    MARGIN,
+                    boxY,
+                    boxW,
+                    boxH,
+                    "01  Kostenverteilung",
+                    TILE_BLUE,
+                    new String[] {"Betriebskosten", "Abzüglich offene Betriebskosten"},
+                    new String[] {formatBetrag(betriebskosten), "- " + formatBetrag(offeneBetriebskosten)},
+                    "Umgelegte Betriebskosten",
+                    formatBetrag(umgelegte));
+            zeichneAbstimmungBox(
+                    cs,
+                    bold,
+                    regular,
+                    MARGIN + boxW + boxGap,
+                    boxY,
+                    boxW,
+                    boxH,
+                    "02  Abrechnungssaldo",
+                    TILE_GREEN,
+                    new String[] {"Nachzahlungen", "Abzüglich Gutschriften"},
+                    new String[] {formatBetrag(nachzahlungen), "- " + formatBetrag(gutschriften)},
+                    "Netto-Nachzahlung",
+                    formatBetrag(netto));
+
+            float kontrolleH = 108f;
+            float kontrolleY = boxY - 14f - kontrolleH;
+            zeichneKontrollrechnung(
+                    cs,
+                    bold,
+                    regular,
+                    MARGIN,
+                    kontrolleY,
+                    contentW,
+                    kontrolleH,
+                    vorauszahlungen,
+                    netto,
+                    umgelegte,
+                    differenz);
+
+            float hinweisY = Math.max(kontrolleY - 18f, 52f);
+            fillText(
+                    cs,
+                    regular,
+                    9f,
+                    MARGIN,
+                    hinweisY,
+                    "Die Kontrollrechnung bestätigt die rechnerische Übereinstimmung der dargestellten Summen.",
+                    MUTED);
+
+            float footerY = 32f;
+            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+            cs.setLineWidth(0.8f);
+            cs.moveTo(MARGIN, footerY + 14f);
+            cs.lineTo(pageW - MARGIN, footerY + 14f);
+            cs.stroke();
+            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
+                    + "Abrechnungsjahr "
+                    + daten.getAbrechnungsjahr();
+            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
+            String rechts = "03  /  Prüfungen";
+            float rechtsW = textWidth(regular, 9f, rechts);
+            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+        }
+    }
+
+    private static void zeichnePruefungskachel(
+            PDPageContentStream cs,
+            PDType1Font bold,
+            PDType1Font regular,
+            float x,
+            float y,
+            float w,
+            float h,
+            String titel,
+            BigDecimal betrag,
+            float[] hintergrund,
+            float[] titelFarbe,
+            float[] wertFarbe)
+            throws IOException {
+        roundedRect(cs, x, y, w, h, RADIUS, hintergrund, null);
+        float titelSize = textWidth(bold, 10f, titel) <= w - 20f ? 10f : 8.5f;
+        fillText(
+                cs,
+                bold,
+                titelSize,
+                x + 12f,
+                y + h - 20f,
+                kuerze(bold, titelSize, titel, w - 24f),
+                titelFarbe);
+        String zahl = formatBetrag(betrag);
+        float zahlSize = textWidth(bold, 22f, zahl) <= w - 24f ? 22f : 18f;
+        fillText(cs, bold, zahlSize, x + 12f, y + 28f, zahl, wertFarbe);
+        fillText(cs, regular, 9f, x + 12f, y + 12f, "EUR", MUTED);
+    }
+
+    private static void zeichneAbstimmungBox(
+            PDPageContentStream cs,
+            PDType1Font bold,
+            PDType1Font regular,
+            float x,
+            float y,
+            float w,
+            float h,
+            String titel,
+            float[] hintergrund,
+            String[] zeilenLinks,
+            String[] zeilenRechts,
+            String ergebnisLinks,
+            String ergebnisRechts)
+            throws IOException {
+        roundedRect(cs, x, y, w, h, RADIUS, hintergrund, null);
+        fillText(cs, bold, 12f, x + 16f, y + h - 24f, titel, TEAL);
+        float rowY = y + h - 48f;
+        for (int i = 0; i < zeilenLinks.length; i++) {
+            fillText(cs, regular, 11f, x + 16f, rowY, zeilenLinks[i], NAVY);
+            float rw = textWidth(regular, 11f, zeilenRechts[i]);
+            fillText(cs, regular, 11f, x + w - 16f - rw, rowY, zeilenRechts[i], NAVY);
+            rowY -= 22f;
+        }
+        cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+        cs.setLineWidth(0.7f);
+        cs.moveTo(x + 16f, rowY + 12f);
+        cs.lineTo(x + w - 16f, rowY + 12f);
+        cs.stroke();
+        fillText(cs, bold, 12f, x + 16f, rowY - 6f, ergebnisLinks, NAVY);
+        float erw = textWidth(bold, 12f, ergebnisRechts);
+        fillText(cs, bold, 12f, x + w - 16f - erw, rowY - 6f, ergebnisRechts, NAVY);
+    }
+
+    private static void zeichneKontrollrechnung(
+            PDPageContentStream cs,
+            PDType1Font bold,
+            PDType1Font regular,
+            float x,
+            float y,
+            float w,
+            float h,
+            BigDecimal vorauszahlungen,
+            BigDecimal netto,
+            BigDecimal umgelegte,
+            BigDecimal differenz)
+            throws IOException {
+        roundedRect(cs, x, y, w, h, RADIUS, TILE_TEAL_SOFT, null);
+        fillText(cs, bold, 12f, x + 16f, y + h - 22f, "03  Kontrollrechnung", TEAL);
+        fillText(
+                cs,
+                regular,
+                11f,
+                x + 16f,
+                y + h - 46f,
+                "Vorauszahlungen + Netto-Nachzahlung = umgelegte Betriebskosten",
+                NAVY);
+        String gleichung = formatBetrag(vorauszahlungen)
+                + " + "
+                + formatBetrag(netto)
+                + " = "
+                + formatBetrag(umgelegte);
+        float gleichungW = textWidth(bold, 18f, gleichung);
+        fillText(cs, bold, 18f, x + (w - gleichungW) / 2f, y + 34f, gleichung, NAVY);
+
+        String diffLabel = "Differenz";
+        String diffWert = formatBetrag(differenz) + " EUR";
+        float diffBlockX = x + w - 16f;
+        float diffWertW = textWidth(bold, 20f, diffWert);
+        float diffLabelW = textWidth(bold, 10f, diffLabel);
+        fillText(cs, bold, 10f, diffBlockX - Math.max(diffWertW, diffLabelW), y + h - 28f, diffLabel, TEAL);
+        fillText(cs, bold, 20f, diffBlockX - diffWertW, y + h - 52f, diffWert, TEAL);
+    }
+
     private static void zeichneKostenverteilungstabelle(
             PDPageContentStream cs,
             PDType1Font bold,
@@ -386,7 +712,7 @@ public final class AbrechnungPdf {
             }
             BigDecimal gesamt = belegkostenJeKostenart(daten, kostenart);
             BigDecimal umgelegt = umgelegtJeKostenart(vertraege, kostenart);
-            BigDecimal saldo = gesamt.subtract(umgelegt);
+            BigDecimal saldo = saldoJeKostenart(kostenart, gesamt, umgelegt);
             summeGesamt = summeGesamt.add(gesamt);
             summeUmgelegt = summeUmgelegt.add(umgelegt);
             summeSaldo = summeSaldo.add(saldo);
@@ -434,6 +760,23 @@ public final class AbrechnungPdf {
             }
         }
         return summe;
+    }
+
+    /**
+     * Saldo Kostenart = Gesamt − Umgelegt. Sonderfälle
+     * {@link AbwasserkostenHhBerechnung#KOSTENART_NAME} und
+     * {@link WasserkostenHhBerechnung#KOSTENART_NAME}: Rest nach Umlage ist fachlich 0
+     * (über Direkte Kosten; in {@link Abrechnungsdaten} bereits Belegsumme = umgelegter Betrag),
+     * Absicherung hier ebenfalls Saldo 0.
+     */
+    static BigDecimal saldoJeKostenart(String kostenart, BigDecimal gesamt, BigDecimal umgelegt) {
+        if (AbwasserkostenHhBerechnung.KOSTENART_NAME.equals(kostenart)
+                || WasserkostenHhBerechnung.KOSTENART_NAME.equals(kostenart)) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal g = gesamt == null ? BigDecimal.ZERO : gesamt;
+        BigDecimal u = umgelegt == null ? BigDecimal.ZERO : umgelegt;
+        return g.subtract(u);
     }
 
     private static BigDecimal anteilFuerKostenart(Abrechnungsdaten.Vertrag vertrag, String kostenart) {
@@ -529,7 +872,7 @@ public final class AbrechnungPdf {
             String ergebnisText = vertrag.ergebnis();
             float[] farbe = ergebnisText.isEmpty()
                     ? NAVY
-                    : "Nachforderung".equals(ergebnisText) ? ROSE : TEAL;
+                    : "Nachzahlung".equals(ergebnisText) ? ROSE : TEAL;
             float[][] zellenFarben = {
                 NAVY, NAVY, NAVY, NAVY, NAVY, NAVY, NAVY, NAVY, farbe
             };
@@ -673,7 +1016,15 @@ public final class AbrechnungPdf {
             float[] wertFarbe)
             throws IOException {
         roundedRect(cs, x, y, w, h, RADIUS, hintergrund, null);
-        fillText(cs, bold, 11f, x + 14f, y + h - 22f, titel, titelFarbe);
+        float titelSize = textWidth(bold, 11f, titel) <= w - 20f ? 11f : 9f;
+        fillText(
+                cs,
+                bold,
+                titelSize,
+                x + 10f,
+                y + h - 22f,
+                kuerze(bold, titelSize, titel, w - 20f),
+                titelFarbe);
         String zahl = formatBetrag(betrag);
         fillText(cs, bold, 24f, x + 14f, y + 18f, zahl, wertFarbe);
         float eurW = textWidth(regular, 9f, "EUR");

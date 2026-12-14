@@ -109,8 +109,11 @@ class AbrechnungsdatenTest {
 
         assertEquals(2025, daten.getAbrechnungsjahr());
         assertEquals(365, daten.getJahresdauer());
-        assertEquals(0, daten.getUmlagenNachKostenart().get("Wasserkosten HH").compareTo(new BigDecimal("50.00")));
-        assertTrue(daten.getUmgelegtNachKostenart().get("Wasserkosten HH").compareTo(BigDecimal.ZERO) > 0);
+        BigDecimal umgelegtHh = daten.getUmgelegtNachKostenart().get("Wasserkosten HH");
+        assertTrue(umgelegtHh.compareTo(BigDecimal.ZERO) > 0);
+        // Rest Beleg − Umgelegt fachlich über Direkte Kosten → Belegsumme = umgelegter Betrag
+        assertEquals(0, daten.getUmlagenNachKostenart().get("Wasserkosten HH").compareTo(umgelegtHh));
+        assertTrue(umgelegtHh.compareTo(new BigDecimal("50.00")) < 0);
         assertEquals(1, daten.getVertraege().size());
         Abrechnungsdaten.Vertrag vertragDaten = daten.getVertraege().get(0);
         assertEquals("HH-1.OG-9901", vertragDaten.getMietvertragId());

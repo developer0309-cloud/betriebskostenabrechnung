@@ -47,16 +47,26 @@ class AbrechnungPdfTest {
         assertEquals(0, AbrechnungPdf.summeUmlagen(daten).compareTo(new BigDecimal("100.00")));
         assertEquals(0, AbrechnungPdf.summeVorauszahlungen(daten).compareTo(new BigDecimal("25.00")));
         assertEquals(0, AbrechnungPdf.summeUmgelegt(daten).compareTo(new BigDecimal("40.00")));
+        assertEquals(0, AbrechnungPdf.summeNachzahlungen(daten).compareTo(new BigDecimal("15.00")));
+        assertEquals(0, AbrechnungPdf.summeGutschriften(daten).compareTo(BigDecimal.ZERO));
+        // Betriebskosten 100 − VZ 25 − NZ 15 + GS 0 = 60
+        assertEquals(
+                0,
+                AbrechnungPdf.summeOffeneBetriebskosten(daten).compareTo(new BigDecimal("60.00")));
+        assertEquals(
+                0, AbrechnungPdf.umgelegteBetriebskosten(daten).compareTo(new BigDecimal("40.00")));
+        assertEquals(0, AbrechnungPdf.nettoNachzahlung(daten).compareTo(new BigDecimal("15.00")));
+        assertEquals(0, AbrechnungPdf.kontrollDifferenz(daten).compareTo(BigDecimal.ZERO));
         assertEquals("Nachzahlung", AbrechnungPdf.differenzTitel(new BigDecimal("-15.00")));
         assertEquals("Gutschrift", AbrechnungPdf.differenzTitel(BigDecimal.ZERO));
         assertEquals(0, vertrag.summeFinalerKostenanteile().compareTo(new BigDecimal("40.00")));
         assertEquals(0, vertrag.saldo().compareTo(new BigDecimal("15.00")));
-        assertEquals("Nachforderung", vertrag.ergebnis());
+        assertEquals("Nachzahlung", vertrag.ergebnis());
 
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            assertEquals(2, dokument.getNumberOfPages());
+            assertEquals(3, dokument.getNumberOfPages());
             PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
@@ -69,9 +79,48 @@ class AbrechnungPdfTest {
                     "Kostenverteilung muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), seite2.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), seite2.getHeight(), 0.01f);
+            PDRectangle seite3 = dokument.getPage(2).getMediaBox();
+            assertTrue(
+                    seite3.getWidth() > seite3.getHeight(),
+                    "Prüfungen muss A4-Querformat sein");
+            assertEquals(PDRectangle.A4.getHeight(), seite3.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getWidth(), seite3.getHeight(), 0.01f);
             String text = new PDFTextStripper().getText(dokument);
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
+            assertTrue(text.contains("03 Prüfungen"));
+            assertTrue(text.contains("03  /  Prüfungen"));
+            PDFTextStripper pruefungenStripper = new PDFTextStripper();
+            pruefungenStripper.setStartPage(3);
+            pruefungenStripper.setEndPage(3);
+            String textSeite3 = pruefungenStripper.getText(dokument);
+            assertTrue(textSeite3.contains("Betriebskosten"));
+            assertTrue(textSeite3.contains("Vorauszahlungen"));
+            assertTrue(textSeite3.contains("Nachzahlungen"));
+            assertTrue(textSeite3.contains("Gutschriften"));
+            assertTrue(textSeite3.contains("Offene Betriebskosten"));
+            assertTrue(textSeite3.contains("Rechnerische Abstimmung"));
+            assertTrue(textSeite3.contains("01  Kostenverteilung"));
+            assertTrue(textSeite3.contains("02  Abrechnungssaldo"));
+            assertTrue(textSeite3.contains("03  Kontrollrechnung"));
+            assertTrue(textSeite3.contains("Umgelegte Betriebskosten"));
+            assertTrue(textSeite3.contains("Netto-Nachzahlung"));
+            assertTrue(textSeite3.contains("Differenz"));
+            assertTrue(textSeite3.contains("Abzüglich offene Betriebskosten"));
+            assertTrue(textSeite3.contains("Abzüglich Gutschriften"));
+            assertTrue(textSeite3.contains("Kontrollrechnung bestätigt"));
+            assertTrue(textSeite3.contains("100,00"));
+            assertTrue(textSeite3.contains("25,00"));
+            assertTrue(textSeite3.contains("15,00"));
+            assertTrue(textSeite3.contains("60,00"));
+            assertTrue(textSeite3.contains("40,00"));
+            assertTrue(textSeite3.contains("0,00"));
+            assertTrue(textSeite3.contains("EUR"));
+            assertTrue(textSeite3.indexOf("Betriebskosten") < textSeite3.indexOf("Vorauszahlungen"));
+            assertTrue(textSeite3.indexOf("Vorauszahlungen") < textSeite3.indexOf("Nachzahlungen"));
+            assertTrue(textSeite3.indexOf("Nachzahlungen") < textSeite3.indexOf("Gutschriften"));
+            assertTrue(textSeite3.indexOf("Gutschriften") < textSeite3.indexOf("Offene Betriebskosten"));
+            assertTrue(textSeite3.indexOf("Rechnerische Abstimmung") < textSeite3.indexOf("Kontrollrechnung"));
             assertTrue(text.contains("BETRIEBSKOSTENABRECHNUNG"));
             assertTrue(text.contains("2025"));
             assertTrue(text.contains("ABRECHNUNGSZEITRAUM"));
@@ -89,7 +138,7 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("Saldo"));
             assertTrue(text.contains("Ergebnis"));
             assertTrue(text.contains("Anna Test"));
-            assertTrue(text.contains("Nachforderung"));
+            assertTrue(text.contains("Nachzahlung"));
             assertTrue(text.contains("01  /  Gesamtergebnis"));
             assertTrue(text.contains("02  /  Kostenverteilung"));
             assertTrue(text.contains("Kostenart"));
@@ -120,7 +169,81 @@ class AbrechnungPdfTest {
             assertTrue(textSeite2.contains("Saldo"));
             assertTrue(textSeite2.indexOf("Gesamt") < textSeite2.indexOf("Umgelegt"));
             assertTrue(textSeite2.indexOf("Umgelegt") < textSeite2.indexOf("Saldo"));
-            assertTrue(textSeite2.contains("60,00")); // Saldo 100 − 40
+            assertTrue(textSeite2.contains("0,00")); // Wasserkosten HH: Saldo nach Umlage = 0
+            assertEquals(
+                    0,
+                    AbrechnungPdf.saldoJeKostenart(
+                                    WasserkostenHhBerechnung.KOSTENART_NAME,
+                                    new BigDecimal("100.00"),
+                                    new BigDecimal("40.00"))
+                            .compareTo(BigDecimal.ZERO));
+        }
+    }
+
+    @Test
+    void abwasserkostenHhSaldoIstNachUmlageNull() throws IOException {
+        Abrechnungsdaten daten = new Abrechnungsdaten(2025);
+        daten.erfasse(
+                AbwasserkostenHhBerechnung.KOSTENART_NAME,
+                "HH-1.OG-1",
+                "Anna Test",
+                "HH · 1. OG",
+                "Wohnfläche",
+                new BigDecimal("44.39"),
+                365,
+                new BigDecimal("128.73"),
+                365,
+                new BigDecimal("100.00"),
+                new BigDecimal("40.00"),
+                new BigDecimal("40.00"),
+                BigDecimal.ONE,
+                new BigDecimal("40.00"));
+        Abrechnungsdaten.Vertrag vertrag = daten.getVertraege().get(0);
+        vertrag.setMieterKuerzel(Abrechnungsdaten.personKuerzel("Anna", "Test"));
+        vertrag.uebernehmeStammdaten(stammdaten(
+                "HH-1.OG-1",
+                2L,
+                7L,
+                "1. OG",
+                LocalDate.of(2025, 1, 1),
+                LocalDate.of(2025, 12, 31),
+                new BigDecimal("44.39")));
+
+        assertEquals(
+                0,
+                AbrechnungPdf.belegkostenJeKostenart(daten, AbwasserkostenHhBerechnung.KOSTENART_NAME)
+                        .compareTo(new BigDecimal("100.00")));
+        assertEquals(
+                0,
+                AbrechnungPdf.umgelegtJeKostenart(
+                                daten.getVertraegeNachUebersicht(),
+                                AbwasserkostenHhBerechnung.KOSTENART_NAME)
+                        .compareTo(new BigDecimal("40.00")));
+        assertEquals(
+                0,
+                AbrechnungPdf.saldoJeKostenart(
+                                AbwasserkostenHhBerechnung.KOSTENART_NAME,
+                                new BigDecimal("100.00"),
+                                new BigDecimal("40.00"))
+                        .compareTo(BigDecimal.ZERO));
+        assertEquals(
+                0,
+                AbrechnungPdf.saldoJeKostenart(
+                                "Abwasserkosten VH",
+                                new BigDecimal("100.00"),
+                                new BigDecimal("40.00"))
+                        .compareTo(new BigDecimal("60.00")));
+
+        try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setStartPage(2);
+            stripper.setEndPage(2);
+            String textSeite2 = stripper.getText(dokument);
+            assertTrue(textSeite2.contains("Abwasserkosten HH"));
+            assertTrue(textSeite2.contains("100,00"));
+            assertTrue(textSeite2.contains("40,00"));
+            assertTrue(textSeite2.contains("0,00"));
+            assertTrue(!textSeite2.contains("60,00"));
         }
     }
 
@@ -265,7 +388,7 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("50,00"));
             assertTrue(text.contains("30,00"));
             assertTrue(text.contains("Clara Direkt"));
-            assertTrue(text.contains("Nachforderung"));
+            assertTrue(text.contains("Nachzahlung"));
         }
     }
 
@@ -288,6 +411,11 @@ class AbrechnungPdfTest {
                 BigDecimal.ONE,
                 new BigDecimal("5.00"));
         daten.getVertraege().get(0).setVorauszahlung(new BigDecimal("20.00"));
+        assertEquals(0, AbrechnungPdf.summeGutschriften(daten).compareTo(new BigDecimal("15.00")));
+        assertEquals(0, AbrechnungPdf.summeNachzahlungen(daten).compareTo(BigDecimal.ZERO));
+        // Betriebskosten 10 − VZ 20 − NZ 0 + GS 15 = 5
+        assertEquals(
+                0, AbrechnungPdf.summeOffeneBetriebskosten(daten).compareTo(new BigDecimal("5.00")));
 
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
@@ -297,6 +425,14 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("EUR"));
             // KPI Gutschrift (Vorauszahlung > Umgelegt); Zeile: Saldo 5-20 = -15 → Gutschrift
             assertTrue(text.contains("Bert Test"));
+            PDFTextStripper pruefungenStripper = new PDFTextStripper();
+            pruefungenStripper.setStartPage(3);
+            pruefungenStripper.setEndPage(3);
+            String textSeite3 = pruefungenStripper.getText(dokument);
+            assertTrue(textSeite3.contains("Gutschriften"));
+            assertTrue(textSeite3.contains("Offene Betriebskosten"));
+            assertTrue(textSeite3.contains("15,00"));
+            assertTrue(textSeite3.contains("5,00"));
         }
     }
 
@@ -365,7 +501,9 @@ class AbrechnungPdfTest {
         assertEquals("VH-EG-1", daten.getVertraegeNachUebersicht().get(0).getMietvertragId());
         assertEquals("HH-1.OG-1", daten.getVertraegeNachUebersicht().get(1).getMietvertragId());
         assertEquals("Gutschrift", hh.ergebnis()); // 40 - 50 = -10
-        assertEquals("Nachforderung", vh.ergebnis()); // 30 - 10 = 20
+        assertEquals("Nachzahlung", vh.ergebnis()); // 30 - 10 = 20
+        assertEquals(0, AbrechnungPdf.summeGutschriften(daten).compareTo(new BigDecimal("10.00")));
+        assertEquals(0, AbrechnungPdf.summeNachzahlungen(daten).compareTo(new BigDecimal("20.00")));
 
         String text;
         try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
@@ -374,7 +512,7 @@ class AbrechnungPdfTest {
         assertTrue(text.contains("Abrechnung je Mietverhältnis"));
         assertTrue(text.contains("Bert VH"));
         assertTrue(text.contains("Anna HH"));
-        assertTrue(text.contains("Nachforderung"));
+        assertTrue(text.contains("Nachzahlung"));
         assertTrue(text.contains("Gutschrift"));
         assertTrue(text.indexOf("Bert VH") < text.indexOf("Anna HH"));
         assertTrue(text.contains("Summe"));

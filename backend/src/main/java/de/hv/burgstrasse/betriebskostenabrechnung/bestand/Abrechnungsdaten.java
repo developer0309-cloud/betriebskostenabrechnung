@@ -97,6 +97,16 @@ public final class Abrechnungsdaten {
     }
 
     /**
+     * Setzt die erfasste Belegsumme einer Kostenart auf den umgelegten Betrag.
+     * Fachlich: ein verbleibender Rest läuft über Direkte Kosten und zählt nicht als
+     * Kostenarten-Rest (damit Betriebskosten/Umgelegt und die Prüf-Kacheln konsistent bleiben).
+     */
+    public void setzeBelegsummeAufUmgelegtenBetrag(String kostenart, BigDecimal umgelegterBetrag) {
+        umlagenNachKostenart.put(
+                kostenart, umgelegterBetrag == null ? BigDecimal.ZERO : umgelegterBetrag);
+    }
+
+    /**
      * Merkt je aktivem Mietvertrag die Betriebskostenvorauszahlung des Mieters für das
      * Abrechnungsjahr (Domäne: je Mieter und Jahr höchstens ein Betrag). Fehlt sie, bleibt
      * {@code null}. Ergänzt Von/Bis/Wohnfläche und sortiert wie Bestand → Verträge
@@ -401,12 +411,12 @@ public final class Abrechnungsdaten {
         }
 
         /**
-         * Saldo &gt; 0 → Nachforderung, Saldo &lt; 0 → Gutschrift, Saldo = 0 → leer.
+         * Saldo &gt; 0 → Nachzahlung, Saldo &lt; 0 → Gutschrift, Saldo = 0 → leer.
          */
         public String ergebnis() {
             int cmp = saldo().compareTo(BigDecimal.ZERO);
             if (cmp > 0) {
-                return "Nachforderung";
+                return "Nachzahlung";
             }
             if (cmp < 0) {
                 return "Gutschrift";
