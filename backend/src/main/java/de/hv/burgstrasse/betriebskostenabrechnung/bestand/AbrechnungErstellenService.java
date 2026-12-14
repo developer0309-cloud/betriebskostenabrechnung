@@ -3,15 +3,23 @@ package de.hv.burgstrasse.betriebskostenabrechnung.bestand;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Erstellt die Betriebskostenabrechnung: Protokoll, Abrechnungsdaten und PDF
- * (Deckblatt „01 Gesamtergebnis“, „02 Kostenverteilung“, „03 Prüfungen“).
+ * (Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen, Mieter-Erläuterung).
  */
 @ApplicationScoped
 public class AbrechnungErstellenService {
+
+    private static final ZoneId ZONE_BERLIN = ZoneId.of("Europe/Berlin");
+
+    @ConfigProperty(name = "quarkus.application.version", defaultValue = "0.7.0")
+    String appVersion;
 
     @Inject
     AllgemeinstromBerechnung allgemeinstromBerechnung;
@@ -100,7 +108,11 @@ public class AbrechnungErstellenService {
                     jahr, aktive.size());
             kostenartenSchritt.ausfuehren(protokoll, aktive, daten);
             daten.erfasseVorauszahlungen(aktive);
-            byte[] pdf = AbrechnungPdf.erzeugen(daten, liegenschaftAdresse());
+            byte[] pdf = AbrechnungPdf.erzeugen(
+                    daten,
+                    liegenschaftAdresse(),
+                    appVersion,
+                    LocalDate.now(ZONE_BERLIN));
             protokoll.zeile("Abrechnung erfolgreich erstellt.");
             return Ergebnis.ok(protokoll.text(), daten, pdf);
         } catch (RuntimeException ex) {

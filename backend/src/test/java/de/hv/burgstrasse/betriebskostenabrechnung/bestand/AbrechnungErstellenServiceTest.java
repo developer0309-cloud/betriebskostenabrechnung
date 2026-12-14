@@ -49,7 +49,8 @@ class AbrechnungErstellenServiceTest {
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
         assertTrue(new String(pdf, StandardCharsets.US_ASCII).startsWith("%PDF-"));
         try (org.apache.pdfbox.pdmodel.PDDocument dokument = org.apache.pdfbox.Loader.loadPDF(pdf)) {
-            assertEquals(3, dokument.getNumberOfPages());
+            // 3 Übersicht + Erläuterung (ohne Einzelabrechnungen, Stub ohne Umlagen)
+            assertTrue(dokument.getNumberOfPages() >= 4);
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(dokument);
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
@@ -59,6 +60,9 @@ class AbrechnungErstellenServiceTest {
             assertTrue(text.contains("01  /  Gesamtergebnis"));
             assertTrue(text.contains("02  /  Kostenverteilung"));
             assertTrue(text.contains("03  /  Prüfungen"));
+            assertTrue(text.contains("Version "));
+            assertTrue(text.contains("Erläuterung für Mieter"));
+            assertTrue(text.contains("Wie Ihr Kostenanteil berechnet wird"));
             org.apache.pdfbox.text.PDFTextStripper seite3 =
                     new org.apache.pdfbox.text.PDFTextStripper();
             seite3.setStartPage(3);

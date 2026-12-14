@@ -63,10 +63,12 @@ class AbrechnungPdfTest {
         assertEquals(0, vertrag.saldo().compareTo(new BigDecimal("15.00")));
         assertEquals("Nachzahlung", vertrag.ergebnis());
 
-        byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
+        LocalDate erstelltAm = LocalDate.of(2026, 12, 14);
+        byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", erstelltAm);
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            assertEquals(4, dokument.getNumberOfPages());
+            // 3 Übersichtsseiten + 1 Einzelabrechnung + Mieter-Erläuterung (≥1)
+            assertTrue(dokument.getNumberOfPages() >= 5);
             PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
@@ -97,6 +99,18 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("03 Prüfungen"));
             assertTrue(text.contains("03  /  Prüfungen"));
             assertTrue(text.contains("Einzelabrechnung"));
+            assertTrue(text.contains("Version 0.7.0"));
+            assertTrue(text.contains("14.12.2026"));
+            assertTrue(text.contains("Erläuterung für Mieter"));
+            assertTrue(text.contains("Wie Ihr Kostenanteil berechnet wird"));
+            assertTrue(text.contains("Korrekturfaktor"));
+            assertTrue(text.contains("unterschiedliche Umlageschlüssel"));
+            PDRectangle erklaerung = dokument.getPage(dokument.getNumberOfPages() - 1).getMediaBox();
+            assertTrue(
+                    erklaerung.getHeight() > erklaerung.getWidth(),
+                    "Mieter-Erläuterung muss A4-Hochformat sein");
+            assertEquals(PDRectangle.A4.getWidth(), erklaerung.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getHeight(), erklaerung.getHeight(), 0.01f);
             PDFTextStripper einzelStripper = new PDFTextStripper();
             einzelStripper.setStartPage(4);
             einzelStripper.setEndPage(4);
@@ -575,9 +589,14 @@ class AbrechnungPdfTest {
         assertEquals(0, AbrechnungPdf.summeNachzahlungen(daten).compareTo(new BigDecimal("20.00")));
 
         String text;
-        try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
-            assertEquals(5, dokument.getNumberOfPages());
+        try (PDDocument dokument = Loader.loadPDF(
+                AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", LocalDate.of(2026, 12, 14)))) {
+            // 3 Übersicht + 2 Einzelabrechnungen + Erläuterung
+            assertTrue(dokument.getNumberOfPages() >= 6);
             text = new PDFTextStripper().getText(dokument);
+            assertTrue(text.contains("Version 0.7.0"));
+            assertTrue(text.contains("14.12.2026"));
+            assertTrue(text.contains("Erläuterung für Mieter"));
             PDFTextStripper vhStripper = new PDFTextStripper();
             vhStripper.setStartPage(4);
             vhStripper.setEndPage(4);

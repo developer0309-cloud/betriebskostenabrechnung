@@ -2,13 +2,20 @@
 
 Versionierung nach SemVer.
 
+## 0.7.0
+
+- Abrechnungs-PDF: je relevante Mietvertrag eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge; Kopf Wohneinheit, Mieter, Nutzungszeitraum = Schnitt Abrechnungsjahr ∩ Mietvertragsgültigkeit inkl. Tageszahl in Klammern; Abrechnungszeitraum inkl. Jahrestage; Tabelle der umgelegten Kostenarten mit Betrag, Schlüssel, Bezugsgrößen, unkorregiertem Kostenteil, Korrekturfaktor, Kostenanteil und Summenzeile; Gesamtbezugsgröße mit 7 Nachkommastellen; darunter Kacheln Vorauszahlungen, Kostenanteil und Differenz als Nachzahlung/Gutschrift).
+- Mieter-Erläuterung zum Kostenanteil (`docs/kostenanteil-berechnung-mieter.md`) als PDF-Anhang im A4-Hochformat; Kontakt `info@hv-burgstrasse.de`.
+- Fußzeile aller PDF-Seiten mit App-Version und Erstellungsdatum (tt.MM.yyyy).
+- Login: Passwort-Feld exakt so breit wie Benutzername-Feld.
+
 ## 0.6.0
 
 - Kostenarten Wasserkosten/Abwasserkosten VH und HH inkl. Beschreibungen; Konstanten WFlVH und WFlHH.
 - Abrechnungsprüfung: Umlagen dieser Kostenarten nur Wohnfläche; Seed-Umlagen Vorderhaus.
 - Berechnungen Wasserkosten/Abwasserkosten VH (Gesamtbezugsgröße WFlVH) und HH (WFlHH, Korrekturfaktor 1,0), verdrahtet in der Abrechnungserstellung.
 - Umlage-Dialog: lange Kostenart-/Schlüssel-Beschreibungen umbrechen.
-- Abrechnungs-PDF Deckblatt „01 Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis (Ergebnis: Nachzahlung/Gutschrift); Seite 2 „02 Kostenverteilung“ (Querformat, Kostenarten alphabetisch mit Gesamt, Umgelegt, Saldo und Spalten je Mietvertrag: Einheiten-ID wie UI + Mieterkürzel; Wasserkosten HH und Abwasserkosten HH: Kostenarten-Rest nach Umlage = 0, fachlich über Direkte Kosten); Seite 3 „03 Prüfungen“ (Querformat analog Vorlage: KPI-Kacheln inkl. Offene Betriebskosten sowie Rechnerische Abstimmung mit Kostenverteilung, Abrechnungssaldo und Kontrollrechnung; Wasserkosten/Abwasserkosten-HH-Saldo stets 0); danach je relevante Mietvertrag eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge; Kopf: Wohneinheit, Mieter, Nutzungszeitraum = Schnitt Abrechnungsjahr ∩ Mietvertragsgültigkeit inkl. Tageszahl; Tabelle der umgelegten Kostenarten mit Betrag, Schlüssel, Bezugsgrößen, unkorregiertem Kostenteil, Korrekturfaktor, Kostenanteil und Summenzeile; darunter Kacheln Vorauszahlungen, Kostenanteil und Differenz Vorauszahlungen−Kostenanteil als Nachzahlung/Gutschrift).
+- Abrechnungs-PDF Deckblatt „01 Gesamtergebnis“ im A4-Querformat inkl. Tabelle Abrechnung je Mietverhältnis (Ergebnis: Nachzahlung/Gutschrift); Seite 2 „02 Kostenverteilung“ (Querformat, Kostenarten alphabetisch mit Gesamt, Umgelegt, Saldo und Spalten je Mietvertrag: Einheiten-ID wie UI + Mieterkürzel; Wasserkosten HH und Abwasserkosten HH: Kostenarten-Rest nach Umlage = 0, fachlich über Direkte Kosten); Seite 3 „03 Prüfungen“ (Querformat analog Vorlage: KPI-Kacheln inkl. Offene Betriebskosten sowie Rechnerische Abstimmung mit Kostenverteilung, Abrechnungssaldo und Kontrollrechnung; Wasserkosten/Abwasserkosten-HH-Saldo stets 0).
 - Beleg-Kennzeichen abrechnungsrelevant (Ja/Nein), Bestand und Erfassung standardmäßig Ja; pflegbar in Erfassung und Änderung.
 - Optionale Hauszuordnung am Beleg entfernt (Flyway V52); Belege-Übersicht und Pflege ohne Hausfeld.
 - Belege-Übersicht: Dialog unter Kostenbelege, sortiert nach Abrechnungsjahr, indirekt vor direkt, Kostenart bzw. Bemerkung, dann Mieter; Beträge sichtbar; Jahressumme nur aus abrechnungsrelevanten Beträgen.

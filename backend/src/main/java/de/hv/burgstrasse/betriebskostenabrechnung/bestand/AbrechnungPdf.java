@@ -6,6 +6,7 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -25,11 +26,14 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 /**
  * Erzeugt die Abrechnungs-PDF (A4-Querformat): Seite 1 Deckblatt „01 Gesamtergebnis“,
  * Seite 2 „02 Kostenverteilung“, Seite 3 „03 Prüfungen“, danach je relevante Mietvertrag
- * eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge).
+ * eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge), anschließend die
+ * Mieter-Erläuterung zum Kostenanteil. Fußzeile jeder Seite: App-Version und Erstellungsdatum.
  */
 public final class AbrechnungPdf {
-    private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+    private static final ZoneId ZONE_BERLIN = ZoneId.of("Europe/Berlin");
     private static final NumberFormat BETRAG = NumberFormat.getNumberInstance(Locale.GERMANY);
+    static final String STANDARD_APP_VERSION = "0.7.0";
 
     /** A4 Querformat (Breite = Hochformat-Höhe). */
     private static final PDRectangle A4_LANDSCAPE =
@@ -86,30 +90,51 @@ public final class AbrechnungPdf {
     private AbrechnungPdf() {}
 
     /**
-     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen und Einzelabrechnungen je
-     * Mietvertrag aus {@link Abrechnungsdaten}.
+     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen und
+     * Mieter-Erläuterung. App-Version {@link #STANDARD_APP_VERSION}, Erstellungsdatum heute
+     * (Europe/Berlin).
      */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
+        return erzeugen(
+                daten, liegenschaftAdresse, STANDARD_APP_VERSION, LocalDate.now(ZONE_BERLIN));
+    }
+
+    /**
+     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen und
+     * Mieter-Erläuterung; Fußzeile mit App-Version und Erstellungsdatum.
+     */
+    public static byte[] erzeugen(
+            Abrechnungsdaten daten,
+            String liegenschaftAdresse,
+            String appVersion,
+            LocalDate erstellungsdatum) {
         Objects.requireNonNull(daten, "daten");
+        Objects.requireNonNull(erstellungsdatum, "erstellungsdatum");
         String adresse = liegenschaftAdresse == null || liegenschaftAdresse.isBlank()
                 ? ""
                 : liegenschaftAdresse.trim();
+        String version = appVersion == null || appVersion.isBlank()
+                ? STANDARD_APP_VERSION
+                : appVersion.trim();
         try (PDDocument dokument = new PDDocument();
                 ByteArrayOutputStream ausgabe = new ByteArrayOutputStream()) {
             PDPage deckblatt = new PDPage(A4_LANDSCAPE);
             dokument.addPage(deckblatt);
-            zeichneDeckblatt(dokument, deckblatt, daten, adresse);
+            zeichneDeckblatt(dokument, deckblatt, daten, adresse, version, erstellungsdatum);
             PDPage kostenverteilung = new PDPage(A4_LANDSCAPE);
             dokument.addPage(kostenverteilung);
-            zeichneKostenverteilung(dokument, kostenverteilung, daten, adresse);
+            zeichneKostenverteilung(
+                    dokument, kostenverteilung, daten, adresse, version, erstellungsdatum);
             PDPage pruefungen = new PDPage(A4_LANDSCAPE);
             dokument.addPage(pruefungen);
-            zeichnePruefungen(dokument, pruefungen, daten, adresse);
+            zeichnePruefungen(dokument, pruefungen, daten, adresse, version, erstellungsdatum);
             for (Abrechnungsdaten.Vertrag vertrag : daten.getVertraegeNachUebersicht()) {
                 PDPage einzel = new PDPage(A4_LANDSCAPE);
                 dokument.addPage(einzel);
-                zeichneEinzelabrechnung(dokument, einzel, daten, adresse, vertrag);
+                zeichneEinzelabrechnung(
+                        dokument, einzel, daten, adresse, vertrag, version, erstellungsdatum);
             }
+            MieterErlaeuterungAnhang.anhaengen(dokument, daten, adresse, version, erstellungsdatum);
             dokument.save(ausgabe);
             return ausgabe.toByteArray();
         } catch (IOException ex) {
@@ -216,7 +241,12 @@ public final class AbrechnungPdf {
     }
 
     private static void zeichneDeckblatt(
-            PDDocument dokument, PDPage seite, Abrechnungsdaten daten, String adresse)
+            PDDocument dokument,
+            PDPage seite,
+            Abrechnungsdaten daten,
+            String adresse,
+            String appVersion,
+            LocalDate erstellungsdatum)
             throws IOException {
         PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
@@ -337,24 +367,25 @@ public final class AbrechnungPdf {
             zeichneVertragstabelle(
                     cs, bold, regular, MARGIN, tableTop, contentW, tableBottomLimit, daten);
 
-            // Fußzeile
-            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
-            cs.setLineWidth(0.8f);
-            cs.moveTo(MARGIN, footerY + 14f);
-            cs.lineTo(pageW - MARGIN, footerY + 14f);
-            cs.stroke();
-            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
-                    + "Abrechnungsjahr "
-                    + daten.getAbrechnungsjahr();
-            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
-            String rechts = "01  /  Gesamtergebnis";
-            float rechtsW = textWidth(regular, 9f, rechts);
-            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+            zeichneFusszeile(
+                    cs,
+                    regular,
+                    pageW,
+                    adresse,
+                    daten.getAbrechnungsjahr(),
+                    appVersion,
+                    erstellungsdatum,
+                    "01  /  Gesamtergebnis");
         }
     }
 
     private static void zeichneKostenverteilung(
-            PDDocument dokument, PDPage seite, Abrechnungsdaten daten, String adresse)
+            PDDocument dokument,
+            PDPage seite,
+            Abrechnungsdaten daten,
+            String adresse,
+            String appVersion,
+            LocalDate erstellungsdatum)
             throws IOException {
         PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
@@ -396,18 +427,15 @@ public final class AbrechnungPdf {
             zeichneKostenverteilungstabelle(
                     cs, bold, regular, MARGIN, tableTop, contentW, tableBottomLimit, daten);
 
-            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
-            cs.setLineWidth(0.8f);
-            cs.moveTo(MARGIN, footerY + 14f);
-            cs.lineTo(pageW - MARGIN, footerY + 14f);
-            cs.stroke();
-            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
-                    + "Abrechnungsjahr "
-                    + daten.getAbrechnungsjahr();
-            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
-            String rechts = "02  /  Kostenverteilung";
-            float rechtsW = textWidth(regular, 9f, rechts);
-            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+            zeichneFusszeile(
+                    cs,
+                    regular,
+                    pageW,
+                    adresse,
+                    daten.getAbrechnungsjahr(),
+                    appVersion,
+                    erstellungsdatum,
+                    "02  /  Kostenverteilung");
         }
     }
 
@@ -416,7 +444,12 @@ public final class AbrechnungPdf {
      * (Kostenverteilung, Abrechnungssaldo, Kontrollrechnung).
      */
     private static void zeichnePruefungen(
-            PDDocument dokument, PDPage seite, Abrechnungsdaten daten, String adresse)
+            PDDocument dokument,
+            PDPage seite,
+            Abrechnungsdaten daten,
+            String adresse,
+            String appVersion,
+            LocalDate erstellungsdatum)
             throws IOException {
         PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
@@ -550,19 +583,15 @@ public final class AbrechnungPdf {
                     "Die Kontrollrechnung bestätigt die rechnerische Übereinstimmung der dargestellten Summen.",
                     MUTED);
 
-            float footerY = 32f;
-            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
-            cs.setLineWidth(0.8f);
-            cs.moveTo(MARGIN, footerY + 14f);
-            cs.lineTo(pageW - MARGIN, footerY + 14f);
-            cs.stroke();
-            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
-                    + "Abrechnungsjahr "
-                    + daten.getAbrechnungsjahr();
-            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
-            String rechts = "03  /  Prüfungen";
-            float rechtsW = textWidth(regular, 9f, rechts);
-            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+            zeichneFusszeile(
+                    cs,
+                    regular,
+                    pageW,
+                    adresse,
+                    daten.getAbrechnungsjahr(),
+                    appVersion,
+                    erstellungsdatum,
+                    "03  /  Prüfungen");
         }
     }
 
@@ -575,7 +604,9 @@ public final class AbrechnungPdf {
             PDPage seite,
             Abrechnungsdaten daten,
             String adresse,
-            Abrechnungsdaten.Vertrag vertrag)
+            Abrechnungsdaten.Vertrag vertrag,
+            String appVersion,
+            LocalDate erstellungsdatum)
             throws IOException {
         PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
@@ -718,18 +749,15 @@ public final class AbrechnungPdf {
                     gutschrift ? TEAL : ROSE,
                     gutschrift ? TEAL : ROSE);
 
-            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
-            cs.setLineWidth(0.8f);
-            cs.moveTo(MARGIN, footerY + 14f);
-            cs.lineTo(pageW - MARGIN, footerY + 14f);
-            cs.stroke();
-            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
-                    + "Abrechnungsjahr "
-                    + daten.getAbrechnungsjahr();
-            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
-            String rechts = "Einzelabrechnung";
-            float rechtsW = textWidth(regular, 9f, rechts);
-            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+            zeichneFusszeile(
+                    cs,
+                    regular,
+                    pageW,
+                    adresse,
+                    daten.getAbrechnungsjahr(),
+                    appVersion,
+                    erstellungsdatum,
+                    "Einzelabrechnung");
         }
     }
 
@@ -1383,6 +1411,53 @@ public final class AbrechnungPdf {
             cs.setStrokingColor(stroke[0], stroke[1], stroke[2]);
             cs.stroke();
         }
+    }
+
+    static void zeichneFusszeile(
+            PDPageContentStream cs,
+            PDType1Font regular,
+            float pageW,
+            String adresse,
+            int abrechnungsjahr,
+            String appVersion,
+            LocalDate erstellungsdatum,
+            String rechtsLabel)
+            throws IOException {
+        float footerY = 32f;
+        cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+        cs.setLineWidth(0.8f);
+        cs.moveTo(MARGIN, footerY + 14f);
+        cs.lineTo(pageW - MARGIN, footerY + 14f);
+        cs.stroke();
+        String links = (adresse == null || adresse.isEmpty() ? "" : adresse + "  /  ")
+                + "Abrechnungsjahr "
+                + abrechnungsjahr
+                + "  /  Version "
+                + (appVersion == null || appVersion.isBlank() ? STANDARD_APP_VERSION : appVersion)
+                + "  /  "
+                + erstellungsdatum.format(DATUM);
+        fillText(cs, regular, 9f, MARGIN, footerY, kuerze(regular, 9f, links, pageW * 0.62f), MUTED);
+        String rechts = rechtsLabel == null ? "" : rechtsLabel;
+        float rechtsW = textWidth(regular, 9f, rechts);
+        fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+    }
+
+    /** Package-sichtbar für {@link MieterErlaeuterungAnhang}. */
+    static void fillTextPublic(
+            PDPageContentStream cs,
+            PDType1Font font,
+            float size,
+            float x,
+            float y,
+            String inhalt,
+            float[] rgb)
+            throws IOException {
+        fillText(cs, font, size, x, y, inhalt, rgb);
+    }
+
+    /** Package-sichtbar für {@link MieterErlaeuterungAnhang}. */
+    static float textWidthPublic(PDType1Font font, float size, String text) throws IOException {
+        return textWidth(font, size, text);
     }
 
     private static void fillText(
