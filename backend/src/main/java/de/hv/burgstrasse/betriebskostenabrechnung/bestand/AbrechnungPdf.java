@@ -7,9 +7,12 @@ import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -18,8 +21,8 @@ import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
- * Erzeugt die Abrechnungs-PDF. Die erste Seite ist das Deckblatt „01 Gesamtergebnis“,
- * optisch an der Referenz-Gestaltung orientiert (Typografie, Kacheln, Farben), A4-Querformat.
+ * Erzeugt die Abrechnungs-PDF (A4-Querformat): Seite 1 Deckblatt „01 Gesamtergebnis“,
+ * Seite 2 „02 Kostenverteilung“ (Kostenarten mit Belegsummen).
  */
 public final class AbrechnungPdf {
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -60,7 +63,7 @@ public final class AbrechnungPdf {
 
     private AbrechnungPdf() {}
 
-    /** PDF-Bytes mit Deckblatt aus {@link Abrechnungsdaten} und Liegenschaftsadresse. */
+    /** PDF-Bytes mit Deckblatt und Kostenverteilung aus {@link Abrechnungsdaten}. */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
         Objects.requireNonNull(daten, "daten");
         String adresse = liegenschaftAdresse == null || liegenschaftAdresse.isBlank()
@@ -68,9 +71,12 @@ public final class AbrechnungPdf {
                 : liegenschaftAdresse.trim();
         try (PDDocument dokument = new PDDocument();
                 ByteArrayOutputStream ausgabe = new ByteArrayOutputStream()) {
-            PDPage seite = new PDPage(A4_LANDSCAPE);
-            dokument.addPage(seite);
-            zeichneDeckblatt(dokument, seite, daten, adresse);
+            PDPage deckblatt = new PDPage(A4_LANDSCAPE);
+            dokument.addPage(deckblatt);
+            zeichneDeckblatt(dokument, deckblatt, daten, adresse);
+            PDPage kostenverteilung = new PDPage(A4_LANDSCAPE);
+            dokument.addPage(kostenverteilung);
+            zeichneKostenverteilung(dokument, kostenverteilung, daten, adresse);
             dokument.save(ausgabe);
             return ausgabe.toByteArray();
         } catch (IOException ex) {
@@ -138,7 +144,7 @@ public final class AbrechnungPdf {
 
             // Titel links, Abrechnungszeitraum rechts
             y = pageH - 96f;
-            fillText(cs, bold, 32f, MARGIN, y, "Gesamtergebnis", NAVY);
+            fillText(cs, bold, 28f, MARGIN, y, "01 Gesamtergebnis", NAVY);
             String zeitraumLabel = "ABRECHNUNGSZEITRAUM";
             String zeitraumWert = formatZeitraum(daten.getZeitraum());
             float zeitraumWertW = textWidth(regular, 12f, zeitraumWert);
@@ -246,6 +252,218 @@ public final class AbrechnungPdf {
             float rechtsW = textWidth(regular, 9f, rechts);
             fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
         }
+    }
+
+    private static void zeichneKostenverteilung(
+            PDDocument dokument, PDPage seite, Abrechnungsdaten daten, String adresse)
+            throws IOException {
+        PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+        PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+
+        float pageW = seite.getMediaBox().getWidth();
+        float pageH = seite.getMediaBox().getHeight();
+        float contentW = pageW - 2 * MARGIN;
+
+        try (PDPageContentStream cs = new PDPageContentStream(dokument, seite)) {
+            float y = pageH - 48f;
+            fillText(cs, bold, 10f, MARGIN, y, "BETRIEBSKOSTENABRECHNUNG", TEAL);
+            String jahr = Integer.toString(daten.getAbrechnungsjahr());
+            float jahrW = textWidth(bold, 14f, jahr);
+            fillText(cs, bold, 14f, pageW - MARGIN - jahrW, y, jahr, NAVY);
+
+            y = pageH - 96f;
+            fillText(cs, bold, 28f, MARGIN, y, "02 Kostenverteilung", NAVY);
+            String zeitraumLabel = "ABRECHNUNGSZEITRAUM";
+            String zeitraumWert = formatZeitraum(daten.getZeitraum());
+            float zeitraumWertW = textWidth(regular, 12f, zeitraumWert);
+            fillText(
+                    cs,
+                    bold,
+                    9f,
+                    pageW - MARGIN - Math.max(zeitraumWertW, textWidth(bold, 9f, zeitraumLabel)),
+                    y + 16f,
+                    zeitraumLabel,
+                    MUTED);
+            fillText(cs, regular, 12f, pageW - MARGIN - zeitraumWertW, y - 2f, zeitraumWert, NAVY);
+
+            y = pageH - 128f;
+            if (!adresse.isEmpty()) {
+                fillText(cs, regular, 14f, MARGIN, y, adresse, MUTED);
+            }
+
+            float tableTop = pageH - 150f;
+            float footerY = 32f;
+            float tableBottomLimit = footerY + 22f;
+            zeichneKostenverteilungstabelle(
+                    cs, bold, regular, MARGIN, tableTop, contentW, tableBottomLimit, daten);
+
+            cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+            cs.setLineWidth(0.8f);
+            cs.moveTo(MARGIN, footerY + 14f);
+            cs.lineTo(pageW - MARGIN, footerY + 14f);
+            cs.stroke();
+            String links = (adresse.isEmpty() ? "" : adresse + "  /  ")
+                    + "Abrechnungsjahr "
+                    + daten.getAbrechnungsjahr();
+            fillText(cs, regular, 9f, MARGIN, footerY, links, MUTED);
+            String rechts = "02  /  Kostenverteilung";
+            float rechtsW = textWidth(regular, 9f, rechts);
+            fillText(cs, regular, 9f, pageW - MARGIN - rechtsW, footerY, rechts, MUTED);
+        }
+    }
+
+    private static void zeichneKostenverteilungstabelle(
+            PDPageContentStream cs,
+            PDType1Font bold,
+            PDType1Font regular,
+            float x,
+            float top,
+            float contentW,
+            float bottomLimit,
+            Abrechnungsdaten daten)
+            throws IOException {
+        List<String> kostenarten = kostenartenDerVertraege(daten);
+        List<Abrechnungsdaten.Vertrag> vertraege = daten.getVertraegeNachUebersicht();
+        // Kostenart | Gesamt | Umgelegt | Saldo | je MV …
+        int spalten = 4 + vertraege.size();
+        float nameCol = Math.min(140f, contentW * 0.24f);
+        float betragCol = Math.min(58f, contentW * 0.08f);
+        float rest = Math.max(contentW - nameCol - 3f * betragCol, 0f);
+        float vertragCol = vertraege.isEmpty() ? 0f : rest / vertraege.size();
+
+        float[] colW = new float[spalten];
+        colW[0] = nameCol;
+        colW[1] = betragCol;
+        colW[2] = betragCol;
+        colW[3] = betragCol;
+        float verbraucht = nameCol + 3f * betragCol;
+        for (int i = 0; i < vertraege.size(); i++) {
+            if (i == vertraege.size() - 1) {
+                colW[4 + i] = contentW - verbraucht;
+            } else {
+                colW[4 + i] = vertragCol;
+                verbraucht += vertragCol;
+            }
+        }
+
+        boolean[] rechtsBuendig = new boolean[spalten];
+        rechtsBuendig[0] = false;
+        for (int i = 1; i < spalten; i++) {
+            rechtsBuendig[i] = true;
+        }
+
+        String[] headers = new String[spalten];
+        headers[0] = "Kostenart";
+        headers[1] = "Gesamt";
+        headers[2] = "Umgelegt";
+        headers[3] = "Saldo";
+        for (int i = 0; i < vertraege.size(); i++) {
+            headers[4 + i] = vertraege.get(i).kostenverteilungSpaltenkopf();
+        }
+
+        float y = top - TABLE_ROW_H;
+        roundedRect(cs, x, y, contentW, TABLE_ROW_H, 0f, TABLE_HEADER_BG, null);
+        zeichneTabellenzeile(cs, bold, x, y + 4f, colW, headers, rechtsBuendig, MUTED);
+        cs.setStrokingColor(LINE[0], LINE[1], LINE[2]);
+        cs.setLineWidth(0.6f);
+        cs.moveTo(x, y);
+        cs.lineTo(x + contentW, y);
+        cs.stroke();
+
+        float datenLimit = bottomLimit + TABLE_ROW_H + 2f;
+        int row = 0;
+        BigDecimal summeGesamt = BigDecimal.ZERO;
+        BigDecimal summeUmgelegt = BigDecimal.ZERO;
+        BigDecimal summeSaldo = BigDecimal.ZERO;
+        for (String kostenart : kostenarten) {
+            float rowY = y - TABLE_ROW_H;
+            if (rowY < datenLimit) {
+                break;
+            }
+            y = rowY;
+            if (row % 2 == 1) {
+                roundedRect(cs, x, y, contentW, TABLE_ROW_H, 0f, TABLE_ROW_ALT, null);
+            }
+            BigDecimal gesamt = belegkostenJeKostenart(daten, kostenart);
+            BigDecimal umgelegt = umgelegtJeKostenart(vertraege, kostenart);
+            BigDecimal saldo = gesamt.subtract(umgelegt);
+            summeGesamt = summeGesamt.add(gesamt);
+            summeUmgelegt = summeUmgelegt.add(umgelegt);
+            summeSaldo = summeSaldo.add(saldo);
+            String[] zellen = new String[spalten];
+            zellen[0] = kostenart;
+            zellen[1] = formatBetrag(gesamt);
+            zellen[2] = formatBetrag(umgelegt);
+            zellen[3] = formatBetrag(saldo);
+            for (int i = 0; i < vertraege.size(); i++) {
+                BigDecimal anteil = anteilFuerKostenart(vertraege.get(i), kostenart);
+                zellen[4 + i] = anteil == null ? "-" : formatBetrag(anteil);
+            }
+            zeichneTabellenzeile(cs, regular, x, y + 4f, colW, zellen, rechtsBuendig, NAVY);
+            row++;
+        }
+
+        float sumY = y - TABLE_ROW_H;
+        if (sumY >= bottomLimit && !kostenarten.isEmpty()) {
+            cs.setStrokingColor(NAVY[0], NAVY[1], NAVY[2]);
+            cs.setLineWidth(1.1f);
+            cs.moveTo(x, y);
+            cs.lineTo(x + contentW, y);
+            cs.stroke();
+            roundedRect(cs, x, sumY, contentW, TABLE_ROW_H, 0f, TABLE_HEADER_BG, null);
+            String[] summenZellen = new String[spalten];
+            summenZellen[0] = "Summe";
+            summenZellen[1] = formatBetrag(summeGesamt);
+            summenZellen[2] = formatBetrag(summeUmgelegt);
+            summenZellen[3] = formatBetrag(summeSaldo);
+            for (int i = 0; i < vertraege.size(); i++) {
+                summenZellen[4 + i] = formatBetrag(vertraege.get(i).summeFinalerKostenanteile());
+            }
+            zeichneTabellenzeile(cs, bold, x, sumY + 4f, colW, summenZellen, rechtsBuendig, NAVY);
+        }
+    }
+
+    /** Summe der finalen Kostenanteile einer Kostenart über die relevanten Mietverträge. */
+    static BigDecimal umgelegtJeKostenart(
+            List<Abrechnungsdaten.Vertrag> vertraege, String kostenart) {
+        BigDecimal summe = BigDecimal.ZERO;
+        for (Abrechnungsdaten.Vertrag vertrag : vertraege) {
+            BigDecimal anteil = anteilFuerKostenart(vertrag, kostenart);
+            if (anteil != null) {
+                summe = summe.add(anteil);
+            }
+        }
+        return summe;
+    }
+
+    private static BigDecimal anteilFuerKostenart(Abrechnungsdaten.Vertrag vertrag, String kostenart) {
+        for (Abrechnungsdaten.KostenartUmlage umlage : vertrag.getKostenarten()) {
+            if (kostenart.equals(umlage.kostenart())) {
+                return umlage.finalerKostenanteil();
+            }
+        }
+        return null;
+    }
+
+    /** Kostenarten der relevanten Mietverträge, case-insensitive alphabetisch. */
+    static List<String> kostenartenDerVertraege(Abrechnungsdaten daten) {
+        Set<String> namen = new LinkedHashSet<>();
+        for (Abrechnungsdaten.Vertrag vertrag : daten.getVertraegeNachUebersicht()) {
+            for (Abrechnungsdaten.KostenartUmlage umlage : vertrag.getKostenarten()) {
+                if (umlage.kostenart() != null && !umlage.kostenart().isBlank()) {
+                    namen.add(umlage.kostenart());
+                }
+            }
+        }
+        List<String> sortiert = new ArrayList<>(namen);
+        sortiert.sort(String.CASE_INSENSITIVE_ORDER);
+        return sortiert;
+    }
+
+    /** Summierte Belegkosten je Kostenart ({@code umlagenNachKostenart}, sonst 0). */
+    static BigDecimal belegkostenJeKostenart(Abrechnungsdaten daten, String kostenart) {
+        BigDecimal betrag = daten.getUmlagenNachKostenart().get(kostenart);
+        return betrag == null ? BigDecimal.ZERO : betrag;
     }
 
     private static void zeichneVertragstabelle(

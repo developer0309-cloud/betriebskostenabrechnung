@@ -122,6 +122,9 @@ class AbrechnungsdatenTest {
         assertNotNull(vertragDaten.getWohnflaeche());
         assertNotNull(vertragDaten.getGebaeudeId());
         assertNotNull(vertragDaten.getMieteinheitId());
+        assertEquals("DSN", vertragDaten.getMieterKuerzel()); // Daten Sammeln
+        assertEquals("1. OG", vertragDaten.getMieteinheitBezeichnung());
+        assertEquals("1. OG DSN", vertragDaten.kostenverteilungSpaltenkopf());
         assertEquals(1, vertragDaten.getKostenarten().size());
         Abrechnungsdaten.KostenartUmlage umlage = vertragDaten.getKostenarten().get(0);
         assertEquals("Wasserkosten HH", umlage.kostenart());

@@ -114,6 +114,7 @@ public final class Abrechnungsdaten {
             Vertrag vertrag = vertragOderNeu(
                     mietvertrag.id, mieterLabel(mietvertrag.mieter), mieteinheitLabel(mietvertrag));
             vertrag.setVorauszahlung(vorauszahlungBetrag(mietvertrag.mieter, jahr));
+            vertrag.setMieterKuerzel(mieterKuerzel(mietvertrag.mieter));
             vertrag.uebernehmeStammdaten(mietvertrag);
         }
         vertraege.sort(Vertrag.NACH_UEBERSICHT);
@@ -171,6 +172,37 @@ public final class Abrechnungsdaten {
         return name.isBlank() ? null : name;
     }
 
+    /**
+     * Mieterkürzel: je Person erster Buchstabe Vorname + erster und letzter Buchstabe Nachname
+     * (UPPERCASE); mehrere Personen komma-separiert.
+     */
+    static String mieterKuerzel(Mieter mieter) {
+        if (mieter == null || mieter.personen == null || mieter.personen.isEmpty()) {
+            return null;
+        }
+        String kuerzel = mieter.personen.stream()
+                .map(person -> personKuerzel(person.vorname, person.nachname))
+                .filter(teil -> !teil.isBlank())
+                .reduce((links, rechts) -> links + ", " + rechts)
+                .orElse("");
+        return kuerzel.isBlank() ? null : kuerzel;
+    }
+
+    /** Ein Personen-Kürzel, z. B. Anna Beste → {@code ABE}. */
+    static String personKuerzel(String vorname, String nachname) {
+        String v = vorname == null ? "" : vorname.trim();
+        String n = nachname == null ? "" : nachname.trim();
+        StringBuilder builder = new StringBuilder(3);
+        if (!v.isEmpty()) {
+            builder.append(Character.toUpperCase(v.charAt(0)));
+        }
+        if (!n.isEmpty()) {
+            builder.append(Character.toUpperCase(n.charAt(0)));
+            builder.append(Character.toUpperCase(n.charAt(n.length() - 1)));
+        }
+        return builder.toString();
+    }
+
     public int getAbrechnungsjahr() {
         return abrechnungsjahr;
     }
@@ -216,15 +248,18 @@ public final class Abrechnungsdaten {
         private BigDecimal wohnflaeche;
         private Long gebaeudeId;
         private Long mieteinheitId;
+        /** Fachliche Einheiten-ID wie in der UI-Spalte „ID“ ({@link Mieteinheit#bezeichnung}). */
+        private String mieteinheitBezeichnung;
+        private String mieterKuerzel;
         private BigDecimal vorauszahlung;
         private final List<KostenartUmlage> kostenarten = new ArrayList<>();
 
         public Vertrag(String mietvertragId, String mieter, String mieteinheit) {
-            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, null);
+            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, null, null, null);
         }
 
         public Vertrag(String mietvertragId, String mieter, String mieteinheit, BigDecimal vorauszahlung) {
-            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, vorauszahlung);
+            this(mietvertragId, mieter, mieteinheit, null, null, null, null, null, null, null, vorauszahlung);
         }
 
         public Vertrag(
@@ -237,6 +272,32 @@ public final class Abrechnungsdaten {
                 Long gebaeudeId,
                 Long mieteinheitId,
                 BigDecimal vorauszahlung) {
+            this(
+                    mietvertragId,
+                    mieter,
+                    mieteinheit,
+                    von,
+                    bis,
+                    wohnflaeche,
+                    gebaeudeId,
+                    mieteinheitId,
+                    null,
+                    null,
+                    vorauszahlung);
+        }
+
+        public Vertrag(
+                String mietvertragId,
+                String mieter,
+                String mieteinheit,
+                LocalDate von,
+                LocalDate bis,
+                BigDecimal wohnflaeche,
+                Long gebaeudeId,
+                Long mieteinheitId,
+                String mieteinheitBezeichnung,
+                String mieterKuerzel,
+                BigDecimal vorauszahlung) {
             this.mietvertragId = mietvertragId;
             this.mieter = mieter;
             this.mieteinheit = mieteinheit;
@@ -245,6 +306,8 @@ public final class Abrechnungsdaten {
             this.wohnflaeche = wohnflaeche;
             this.gebaeudeId = gebaeudeId;
             this.mieteinheitId = mieteinheitId;
+            this.mieteinheitBezeichnung = mieteinheitBezeichnung;
+            this.mieterKuerzel = mieterKuerzel;
             this.vorauszahlung = vorauszahlung;
         }
 
@@ -258,6 +321,8 @@ public final class Abrechnungsdaten {
                 @JsonProperty("wohnflaeche") BigDecimal wohnflaeche,
                 @JsonProperty("gebaeudeId") Long gebaeudeId,
                 @JsonProperty("mieteinheitId") Long mieteinheitId,
+                @JsonProperty("mieteinheitBezeichnung") String mieteinheitBezeichnung,
+                @JsonProperty("mieterKuerzel") String mieterKuerzel,
                 @JsonProperty("vorauszahlung") BigDecimal vorauszahlung,
                 @JsonProperty("kostenarten") List<KostenartUmlage> kostenarten) {
             this(
@@ -269,6 +334,8 @@ public final class Abrechnungsdaten {
                     wohnflaeche,
                     gebaeudeId,
                     mieteinheitId,
+                    mieteinheitBezeichnung,
+                    mieterKuerzel,
                     vorauszahlung);
             if (kostenarten != null) {
                 this.kostenarten.addAll(kostenarten);
@@ -283,6 +350,10 @@ public final class Abrechnungsdaten {
             this.vorauszahlung = vorauszahlung;
         }
 
+        void setMieterKuerzel(String mieterKuerzel) {
+            this.mieterKuerzel = mieterKuerzel;
+        }
+
         void uebernehmeStammdaten(Mietvertrag mietvertrag) {
             if (mietvertrag == null) {
                 return;
@@ -292,10 +363,27 @@ public final class Abrechnungsdaten {
             if (mietvertrag.mieteinheit != null) {
                 this.wohnflaeche = mietvertrag.mieteinheit.wohnflaeche;
                 this.mieteinheitId = mietvertrag.mieteinheit.id;
+                this.mieteinheitBezeichnung = mietvertrag.mieteinheit.bezeichnung;
                 if (mietvertrag.mieteinheit.gebaeude != null) {
                     this.gebaeudeId = mietvertrag.mieteinheit.gebaeude.id;
                 }
             }
+            if (this.mieterKuerzel == null || this.mieterKuerzel.isBlank()) {
+                this.mieterKuerzel = mieterKuerzel(mietvertrag.mieter);
+            }
+        }
+
+        /**
+         * Spaltenüberschrift Kostenverteilung: fachliche Einheiten-ID ({@code bezeichnung} wie
+         * UI-Spalte „ID“) + Mieterkürzel, z. B. {@code 1. OG ABE}.
+         */
+        @JsonIgnore
+        public String kostenverteilungSpaltenkopf() {
+            String id = mieteinheitBezeichnung == null || mieteinheitBezeichnung.isBlank()
+                    ? "-"
+                    : mieteinheitBezeichnung;
+            String kuerzel = mieterKuerzel == null || mieterKuerzel.isBlank() ? "-" : mieterKuerzel;
+            return id + " " + kuerzel;
         }
 
         /** Summe aller finalen Kostenanteile dieses Mietverhältnisses. */
@@ -356,6 +444,14 @@ public final class Abrechnungsdaten {
 
         public Long getMieteinheitId() {
             return mieteinheitId;
+        }
+
+        public String getMieteinheitBezeichnung() {
+            return mieteinheitBezeichnung;
+        }
+
+        public String getMieterKuerzel() {
+            return mieterKuerzel;
         }
 
         public BigDecimal getVorauszahlung() {

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -33,8 +34,15 @@ class AbrechnungPdfTest {
                 new BigDecimal("40.00"));
         Abrechnungsdaten.Vertrag vertrag = daten.getVertraege().get(0);
         vertrag.setVorauszahlung(new BigDecimal("25.00"));
+        vertrag.setMieterKuerzel(Abrechnungsdaten.personKuerzel("Anna", "Test"));
         vertrag.uebernehmeStammdaten(stammdaten(
-                "HH-1.OG-1", 2L, 7L, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31), new BigDecimal("44.39")));
+                "HH-1.OG-1",
+                2L,
+                7L,
+                "1. OG",
+                LocalDate.of(2025, 1, 1),
+                LocalDate.of(2025, 12, 31),
+                new BigDecimal("44.39")));
 
         assertEquals(0, AbrechnungPdf.summeUmlagen(daten).compareTo(new BigDecimal("100.00")));
         assertEquals(0, AbrechnungPdf.summeVorauszahlungen(daten).compareTo(new BigDecimal("25.00")));
@@ -48,15 +56,22 @@ class AbrechnungPdfTest {
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37");
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            assertEquals(1, dokument.getNumberOfPages());
+            assertEquals(2, dokument.getNumberOfPages());
             PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
                     "Deckblatt muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), mediaBox.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), mediaBox.getHeight(), 0.01f);
+            PDRectangle seite2 = dokument.getPage(1).getMediaBox();
+            assertTrue(
+                    seite2.getWidth() > seite2.getHeight(),
+                    "Kostenverteilung muss A4-Querformat sein");
+            assertEquals(PDRectangle.A4.getHeight(), seite2.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getWidth(), seite2.getHeight(), 0.01f);
             String text = new PDFTextStripper().getText(dokument);
-            assertTrue(text.contains("Gesamtergebnis"));
+            assertTrue(text.contains("01 Gesamtergebnis"));
+            assertTrue(text.contains("02 Kostenverteilung"));
             assertTrue(text.contains("BETRIEBSKOSTENABRECHNUNG"));
             assertTrue(text.contains("2025"));
             assertTrue(text.contains("ABRECHNUNGSZEITRAUM"));
@@ -76,12 +91,146 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("Anna Test"));
             assertTrue(text.contains("Nachforderung"));
             assertTrue(text.contains("01  /  Gesamtergebnis"));
+            assertTrue(text.contains("02  /  Kostenverteilung"));
+            assertTrue(text.contains("Kostenart"));
+            assertTrue(text.contains("Gesamt"));
+            assertTrue(text.contains("Wasserkosten HH"));
+            assertTrue(text.contains("1. OG ATT"));
             assertTrue(text.contains("100,00"));
             assertTrue(text.contains("25,00"));
             assertTrue(text.contains("40,00"));
             assertTrue(text.contains("15,00"));
             assertTrue(text.contains("EUR"));
+            assertEquals(
+                    List.of("Wasserkosten HH"), AbrechnungPdf.kostenartenDerVertraege(daten));
+            assertEquals(
+                    0,
+                    AbrechnungPdf.belegkostenJeKostenart(daten, "Wasserkosten HH")
+                            .compareTo(new BigDecimal("100.00")));
+            assertEquals(
+                    0,
+                    AbrechnungPdf.umgelegtJeKostenart(daten.getVertraegeNachUebersicht(), "Wasserkosten HH")
+                            .compareTo(new BigDecimal("40.00")));
+            assertEquals("1. OG ATT", vertrag.kostenverteilungSpaltenkopf());
+            PDFTextStripper kostenverteilungStripper = new PDFTextStripper();
+            kostenverteilungStripper.setStartPage(2);
+            kostenverteilungStripper.setEndPage(2);
+            String textSeite2 = kostenverteilungStripper.getText(dokument);
+            assertTrue(textSeite2.contains("Umgelegt"));
+            assertTrue(textSeite2.contains("Saldo"));
+            assertTrue(textSeite2.indexOf("Gesamt") < textSeite2.indexOf("Umgelegt"));
+            assertTrue(textSeite2.indexOf("Umgelegt") < textSeite2.indexOf("Saldo"));
+            assertTrue(textSeite2.contains("60,00")); // Saldo 100 − 40
         }
+    }
+
+    @Test
+    void kostenverteilungSortiertKostenartenCaseInsensitive() throws IOException {
+        Abrechnungsdaten daten = new Abrechnungsdaten(2025);
+        daten.erfasse(
+                "Wasserkosten VH",
+                "VH-EG-1",
+                "Bert",
+                "VH · EG",
+                "Wohnfläche",
+                new BigDecimal("45.75"),
+                365,
+                new BigDecimal("508.18"),
+                365,
+                new BigDecimal("80.00"),
+                new BigDecimal("30.00"),
+                new BigDecimal("30.00"),
+                BigDecimal.ONE,
+                new BigDecimal("30.00"));
+        daten.erfasse(
+                "allgemeinstrom",
+                "VH-EG-1",
+                "Bert",
+                "VH · EG",
+                "Wohnfläche",
+                new BigDecimal("45.75"),
+                365,
+                new BigDecimal("508.18"),
+                365,
+                new BigDecimal("20.00"),
+                new BigDecimal("20.00"),
+                new BigDecimal("20.00"),
+                BigDecimal.ONE,
+                new BigDecimal("20.00"));
+        daten.erfasse(
+                "Grundsteuer",
+                "VH-EG-1",
+                "Bert",
+                "VH · EG",
+                "Wohnfläche",
+                new BigDecimal("45.75"),
+                365,
+                new BigDecimal("508.18"),
+                365,
+                new BigDecimal("50.00"),
+                new BigDecimal("50.00"),
+                new BigDecimal("50.00"),
+                BigDecimal.ONE,
+                new BigDecimal("50.00"));
+        Abrechnungsdaten.Vertrag vertrag = daten.getVertraege().get(0);
+        vertrag.setMieterKuerzel(Abrechnungsdaten.personKuerzel("Bert", "Wasser"));
+        vertrag.uebernehmeStammdaten(stammdaten(
+                "VH-EG-1",
+                1L,
+                1L,
+                "EG",
+                LocalDate.of(2025, 1, 1),
+                LocalDate.of(2025, 12, 31),
+                new BigDecimal("45.75")));
+
+        assertEquals(
+                List.of("allgemeinstrom", "Grundsteuer", "Wasserkosten VH"),
+                AbrechnungPdf.kostenartenDerVertraege(daten));
+        assertEquals("EG BWR", vertrag.kostenverteilungSpaltenkopf());
+
+        String text;
+        try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setStartPage(2);
+            stripper.setEndPage(2);
+            text = stripper.getText(dokument);
+        }
+        assertTrue(text.contains("02 Kostenverteilung"));
+        assertTrue(text.contains("Gesamt"));
+        assertTrue(text.contains("Umgelegt"));
+        assertTrue(text.contains("Saldo"));
+        assertTrue(text.indexOf("Gesamt") < text.indexOf("Umgelegt"));
+        assertTrue(text.indexOf("Umgelegt") < text.indexOf("Saldo"));
+        assertTrue(text.contains("EG BWR"));
+        assertTrue(text.indexOf("allgemeinstrom") < text.indexOf("Grundsteuer"));
+        assertTrue(text.indexOf("Grundsteuer") < text.indexOf("Wasserkosten VH"));
+        assertTrue(text.contains("80,00"));
+        assertTrue(text.contains("20,00"));
+        assertTrue(text.contains("50,00"));
+        assertTrue(text.contains("150,00")); // Summenzeile Belegkosten (Gesamt)
+        assertTrue(text.contains("100,00")); // Summenzeile Umgelegt / MV 30+20+50
+        assertTrue(text.contains("50,00")); // Saldo-Zeilen 80-30, 20-20, 50-50 → Summe 50
+        assertEquals(
+                0,
+                AbrechnungPdf.umgelegtJeKostenart(daten.getVertraegeNachUebersicht(), "Wasserkosten VH")
+                        .compareTo(new BigDecimal("30.00")));
+    }
+
+    @Test
+    void mieterKuerzelBildetPersonenUndKommaListe() {
+        assertEquals("ABE", Abrechnungsdaten.personKuerzel("Anna", "Beste"));
+        assertEquals("ATT", Abrechnungsdaten.personKuerzel("Anna", "Test"));
+        assertEquals("CMR", Abrechnungsdaten.personKuerzel("Clara", "Muster"));
+        Mieter mieter = new Mieter();
+        NatuerlichePerson a = new NatuerlichePerson();
+        a.vorname = "Anna";
+        a.nachname = "Beste";
+        NatuerlichePerson c = new NatuerlichePerson();
+        c.vorname = "Clara";
+        c.nachname = "Muster";
+        mieter.personen.add(a);
+        mieter.personen.add(c);
+        assertEquals("ABE, CMR", Abrechnungsdaten.mieterKuerzel(mieter));
     }
 
     @Test
@@ -197,9 +346,21 @@ class AbrechnungPdfTest {
         hh.setVorauszahlung(new BigDecimal("50.00"));
         vh.setVorauszahlung(new BigDecimal("10.00"));
         hh.uebernehmeStammdaten(stammdaten(
-                "HH-1.OG-1", 2L, 7L, LocalDate.of(2024, 6, 1), LocalDate.of(2026, 12, 31), new BigDecimal("44.39")));
+                "HH-1.OG-1",
+                2L,
+                7L,
+                "1. OG",
+                LocalDate.of(2024, 6, 1),
+                LocalDate.of(2026, 12, 31),
+                new BigDecimal("44.39")));
         vh.uebernehmeStammdaten(stammdaten(
-                "VH-EG-1", 1L, 1L, LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31), new BigDecimal("45.75")));
+                "VH-EG-1",
+                1L,
+                1L,
+                "EG",
+                LocalDate.of(2025, 1, 1),
+                LocalDate.of(2025, 12, 31),
+                new BigDecimal("45.75")));
 
         assertEquals("VH-EG-1", daten.getVertraegeNachUebersicht().get(0).getMietvertragId());
         assertEquals("HH-1.OG-1", daten.getVertraegeNachUebersicht().get(1).getMietvertragId());
@@ -245,11 +406,12 @@ class AbrechnungPdfTest {
         assertEquals("", daten.getVertraege().get(0).ergebnis());
     }
 
-    /** Hilfsobjekt nur für Stammdaten (Von/Bis/Wohnfläche/Sortierschlüssel). */
+    /** Hilfsobjekt nur für Stammdaten (Von/Bis/Wohnfläche/Sortierschlüssel/Bezeichnung). */
     private static Mietvertrag stammdaten(
             String id,
             long gebaeudeId,
             long mieteinheitId,
+            String bezeichnung,
             LocalDate von,
             LocalDate bis,
             BigDecimal wohnflaeche) {
@@ -257,6 +419,7 @@ class AbrechnungPdfTest {
         gebaeude.id = gebaeudeId;
         Mieteinheit einheit = new Mieteinheit();
         einheit.id = mieteinheitId;
+        einheit.bezeichnung = bezeichnung;
         einheit.gebaeude = gebaeude;
         einheit.wohnflaeche = wohnflaeche;
         Mietvertrag vertrag = new Mietvertrag();

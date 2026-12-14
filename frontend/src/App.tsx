@@ -38,6 +38,9 @@ type AbrechnungVertrag = {
   mietvertragId: string;
   mieter?: string | null;
   mieteinheit?: string | null;
+  mieteinheitId?: number | null;
+  mieteinheitBezeichnung?: string | null;
+  mieterKuerzel?: string | null;
   vorauszahlung?: number | null;
   kostenarten: AbrechnungKostenartUmlage[];
 };

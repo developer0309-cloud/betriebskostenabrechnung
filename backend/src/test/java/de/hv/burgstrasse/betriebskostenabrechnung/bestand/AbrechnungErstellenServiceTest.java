@@ -49,12 +49,14 @@ class AbrechnungErstellenServiceTest {
         byte[] pdf = Base64.getDecoder().decode(ergebnis.abrechnungsdatei());
         assertTrue(new String(pdf, StandardCharsets.US_ASCII).startsWith("%PDF-"));
         try (org.apache.pdfbox.pdmodel.PDDocument dokument = org.apache.pdfbox.Loader.loadPDF(pdf)) {
-            assertEquals(1, dokument.getNumberOfPages());
+            assertEquals(2, dokument.getNumberOfPages());
             String text = new org.apache.pdfbox.text.PDFTextStripper().getText(dokument);
-            assertTrue(text.contains("Gesamtergebnis"));
+            assertTrue(text.contains("01 Gesamtergebnis"));
+            assertTrue(text.contains("02 Kostenverteilung"));
             assertTrue(text.contains("BETRIEBSKOSTENABRECHNUNG"));
             assertTrue(text.contains("Burgstraße 37"));
             assertTrue(text.contains("01  /  Gesamtergebnis"));
+            assertTrue(text.contains("02  /  Kostenverteilung"));
         }
     }
 
