@@ -29,6 +29,10 @@ import java.util.stream.Collectors;
  * {@code finaler Anteil = vorläufiger Anteil × Korrekturfaktor}, auf
  * {@link #FINAL_ANTEIL_SKALA} Nachkommastellen abgeschnitten ({@link RoundingMode#DOWN},
  * nicht kaufmännisch gerundet). Zwischenschritte ohne Rundung auf Cent.
+ *
+ * <p>Kostenarten-Rest: Belegbetrag − finale Gesamtsumme wird fachlich über Direkte Kosten
+ * abgedeckt. In den {@link Abrechnungsdaten} wird die Belegsumme deshalb auf den umgelegten
+ * Betrag gesetzt (Rest = 0 für Betriebskosten/Umgelegt und Prüf-Kacheln).
  */
 @ApplicationScoped
 public class WasserkostenHhBerechnung {
@@ -164,6 +168,12 @@ public class WasserkostenHhBerechnung {
         protokoll.zeile(
                 "Kalenderjahr %d — finale Gesamtsumme Wasserkosten HH: %s EUR",
                 jahr, finaleGesamtsumme.toPlainString());
+        BigDecimal rest = betrag.subtract(finaleGesamtsumme);
+        daten.setzeBelegsummeAufUmgelegtenBetrag(KOSTENART_NAME, finaleGesamtsumme);
+        protokoll.zeile(
+                "Kalenderjahr %d — Wasserkosten HH Rest %s EUR über Direkte Kosten;"
+                        + " Belegsumme in Abrechnungsdaten auf umgelegten Betrag %s gesetzt",
+                jahr, rest.toPlainString(), finaleGesamtsumme.toPlainString());
     }
 
     /** Fest {@code 1.0}; Parameter bleiben für die Aufrufstelle analog zur VH-Berechnung. */
