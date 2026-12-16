@@ -12,6 +12,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.List;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import static de.hv.burgstrasse.betriebskostenabrechnung.api.ApiFehler.status;
 
@@ -69,6 +70,7 @@ public class PersonResource {
         }
         person.vorname = text(namen.vorname(), "Vorname");
         person.nachname = text(namen.nachname(), "Nachname");
+        person.anrede = anredeOptional(namen.anrede());
     }
 
     static String text(String wert, String feld) {
@@ -78,6 +80,18 @@ public class PersonResource {
         return wert.trim();
     }
 
-    public record Namen(String vorname, String nachname) {
+    /** Leer/null → keine Anrede; sonst nur Herr oder Frau. */
+    static Anrede anredeOptional(String wert) {
+        if (wert == null || wert.isBlank()) {
+            return null;
+        }
+        return Anrede.von(wert)
+                .orElseThrow(() -> status(400, "Anrede muss Herr oder Frau sein."));
+    }
+
+    public record Namen(
+            String vorname,
+            String nachname,
+            @Schema(description = "Optionale Anrede", enumeration = {"Herr", "Frau"}) String anrede) {
     }
 }

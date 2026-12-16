@@ -4,7 +4,9 @@ Versionierung nach SemVer.
 
 ## 0.7.0
 
+- Natürliche Person: optionale Anrede Herr/Frau (Anlage, Änderung, Übersicht; Persistenz mit Check-Constraint).
 - Abrechnungs-PDF: je relevante Mietvertrag eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge; Kopf Wohneinheit, Mieter, Nutzungszeitraum = Schnitt Abrechnungsjahr ∩ Mietvertragsgültigkeit inkl. Tageszahl in Klammern; Abrechnungszeitraum inkl. Jahrestage; Tabelle der umgelegten Kostenarten mit Betrag, Schlüssel, Bezugsgrößen, unkorregiertem Kostenteil, Korrekturfaktor, Kostenanteil und Summenzeile; Gesamtbezugsgröße mit 7 Nachkommastellen; darunter Kacheln Vorauszahlungen, Kostenanteil und Differenz als Nachzahlung/Gutschrift).
+- Vor jeder Einzelabrechnung ein Anschreiben im A4-Hochformat für Briefkuvert mit Sichtfenster DIN 680 (Adressfeld DIN 5008 Form B): Absender Christine Weiler / Postfach 1213 / Bad Vilbel / info@hv-burgstrasse.de, Empfänger = Mieternamen aus dem Vertrag, Anschrift Burgstrasse 37, 60316 Frankfurt am Main, Datum der Abrechnungserstellung; Überschrift „Betriebs-/Nebenkostenabrechnung für das Jahr {Jahr}“ plus Lagezeile PLZ/Ort, Burgstraße 37, Gebäudebeschreibung und Mieteinheit-Bezeichnung; Briefanrede je Person (Frau vor Herr vor ohne Anrede, dann Nachname; erste Zeile „Sehr geehrte(r)“, weitere „sehr geehrte(r)“; ohne Anrede Fallback „geehrte/r“ + Nachname).
 - Mieter-Erläuterung zum Kostenanteil (`docs/kostenanteil-berechnung-mieter.md`) als PDF-Anhang im A4-Hochformat; Kontakt `info@hv-burgstrasse.de`.
 - Fußzeile aller PDF-Seiten mit App-Version und Erstellungsdatum (tt.MM.yyyy).
 - Login: Passwort-Feld exakt so breit wie Benutzername-Feld.

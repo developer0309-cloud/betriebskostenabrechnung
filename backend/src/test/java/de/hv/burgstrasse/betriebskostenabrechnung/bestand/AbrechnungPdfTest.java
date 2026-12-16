@@ -42,7 +42,10 @@ class AbrechnungPdfTest {
                 "1. OG",
                 LocalDate.of(2025, 1, 1),
                 LocalDate.of(2025, 12, 31),
-                new BigDecimal("44.39")));
+                new BigDecimal("44.39"),
+                person(Anrede.HERR, "Bert", "Schmidt"),
+                person(Anrede.FRAU, "Anna", "Test"),
+                person(null, "Clara", "Meier")));
 
         assertEquals(0, AbrechnungPdf.summeUmlagen(daten).compareTo(new BigDecimal("100.00")));
         assertEquals(0, AbrechnungPdf.summeVorauszahlungen(daten).compareTo(new BigDecimal("25.00")));
@@ -67,8 +70,8 @@ class AbrechnungPdfTest {
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", erstelltAm);
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            // 3 Übersichtsseiten + 1 Einzelabrechnung + Mieter-Erläuterung (≥1)
-            assertTrue(dokument.getNumberOfPages() >= 5);
+            // 3 Übersicht + Anschreiben + Einzelabrechnung + Mieter-Erläuterung (≥1)
+            assertTrue(dokument.getNumberOfPages() >= 6);
             PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
@@ -87,12 +90,18 @@ class AbrechnungPdfTest {
                     "Prüfungen muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), seite3.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), seite3.getHeight(), 0.01f);
-            PDRectangle seite4 = dokument.getPage(3).getMediaBox();
+            PDRectangle anschreiben = dokument.getPage(3).getMediaBox();
             assertTrue(
-                    seite4.getWidth() > seite4.getHeight(),
+                    anschreiben.getHeight() > anschreiben.getWidth(),
+                    "Anschreiben muss A4-Hochformat sein");
+            assertEquals(PDRectangle.A4.getWidth(), anschreiben.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getHeight(), anschreiben.getHeight(), 0.01f);
+            PDRectangle einzelSeite = dokument.getPage(4).getMediaBox();
+            assertTrue(
+                    einzelSeite.getWidth() > einzelSeite.getHeight(),
                     "Einzelabrechnung muss A4-Querformat sein");
-            assertEquals(PDRectangle.A4.getHeight(), seite4.getWidth(), 0.01f);
-            assertEquals(PDRectangle.A4.getWidth(), seite4.getHeight(), 0.01f);
+            assertEquals(PDRectangle.A4.getHeight(), einzelSeite.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getWidth(), einzelSeite.getHeight(), 0.01f);
             String text = new PDFTextStripper().getText(dokument);
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
@@ -101,6 +110,15 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("Einzelabrechnung"));
             assertTrue(text.contains("Version 0.7.0"));
             assertTrue(text.contains("14.12.2026"));
+            assertTrue(text.contains("Christine Weiler"));
+            assertTrue(text.contains("Postfach 1213"));
+            assertTrue(text.contains("61102 Bad Vilbel"));
+            assertTrue(text.contains("info@hv-burgstrasse.de"));
+            assertTrue(text.contains("Burgstrasse 37"));
+            assertTrue(text.contains("60316 Frankfurt am Main"));
+            assertTrue(text.contains("Bad Vilbel, 14.12.2026"));
+            assertTrue(text.contains("Betriebs-/Nebenkostenabrechnung für das Jahr 2025"));
+            assertTrue(text.contains("60316 Frankfurt/M., Burgstraße 37, Hinterhaus, 1. OG"));
             assertTrue(text.contains("Erläuterung für Mieter"));
             assertTrue(text.contains("Wie Ihr Kostenanteil berechnet wird"));
             assertTrue(text.contains("Korrekturfaktor"));
@@ -111,9 +129,31 @@ class AbrechnungPdfTest {
                     "Mieter-Erläuterung muss A4-Hochformat sein");
             assertEquals(PDRectangle.A4.getWidth(), erklaerung.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getHeight(), erklaerung.getHeight(), 0.01f);
+            PDFTextStripper anschreibenStripper = new PDFTextStripper();
+            anschreibenStripper.setStartPage(4);
+            anschreibenStripper.setEndPage(4);
+            String textAnschreiben = anschreibenStripper.getText(dokument);
+            assertTrue(textAnschreiben.contains("Anna Test"));
+            assertTrue(textAnschreiben.contains("Burgstrasse 37"));
+            assertTrue(textAnschreiben.contains("Bad Vilbel, 14.12.2026"));
+            assertTrue(textAnschreiben.contains("Anschreiben"));
+            assertTrue(
+                    textAnschreiben.contains("E-Mail: info@hv-burgstrasse.de"),
+                    "E-Mail: und Adresse müssen in einer Zeile stehen");
+            assertTrue(textAnschreiben.contains("Betriebs-/Nebenkostenabrechnung für das Jahr 2025"));
+            assertTrue(textAnschreiben.contains("60316 Frankfurt/M., Burgstraße 37, Hinterhaus, 1. OG"));
+            assertTrue(textAnschreiben.contains("Sehr geehrte Frau Test,"));
+            assertTrue(textAnschreiben.contains("sehr geehrter Herr Schmidt,"));
+            assertTrue(textAnschreiben.contains("sehr geehrte/r Meier,"));
+            assertTrue(
+                    textAnschreiben.indexOf("Sehr geehrte Frau Test,")
+                            < textAnschreiben.indexOf("sehr geehrter Herr Schmidt,"));
+            assertTrue(
+                    textAnschreiben.indexOf("sehr geehrter Herr Schmidt,")
+                            < textAnschreiben.indexOf("sehr geehrte/r Meier,"));
             PDFTextStripper einzelStripper = new PDFTextStripper();
-            einzelStripper.setStartPage(4);
-            einzelStripper.setEndPage(4);
+            einzelStripper.setStartPage(5);
+            einzelStripper.setEndPage(5);
             String textSeite4 = einzelStripper.getText(dokument);
             assertTrue(textSeite4.contains("Einzelabrechnung"));
             assertTrue(textSeite4.contains("ABRECHNUNGSZEITRAUM"));
@@ -507,8 +547,8 @@ class AbrechnungPdfTest {
             assertTrue(textSeite3.contains("15,00"));
             assertTrue(textSeite3.contains("5,00"));
             PDFTextStripper einzelStripper = new PDFTextStripper();
-            einzelStripper.setStartPage(4);
-            einzelStripper.setEndPage(4);
+            einzelStripper.setStartPage(5);
+            einzelStripper.setEndPage(5);
             String textSeite4 = einzelStripper.getText(dokument);
             assertTrue(textSeite4.contains("Vorauszahlungen"));
             assertTrue(textSeite4.contains("Kostenanteil"));
@@ -591,15 +631,25 @@ class AbrechnungPdfTest {
         String text;
         try (PDDocument dokument = Loader.loadPDF(
                 AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", LocalDate.of(2026, 12, 14)))) {
-            // 3 Übersicht + 2 Einzelabrechnungen + Erläuterung
-            assertTrue(dokument.getNumberOfPages() >= 6);
+            // 3 Übersicht + je Vertrag Anschreiben+Einzel + Erläuterung
+            assertTrue(dokument.getNumberOfPages() >= 8);
             text = new PDFTextStripper().getText(dokument);
             assertTrue(text.contains("Version 0.7.0"));
             assertTrue(text.contains("14.12.2026"));
             assertTrue(text.contains("Erläuterung für Mieter"));
+            assertTrue(text.contains("Christine Weiler"));
+            assertTrue(text.contains("Burgstrasse 37"));
+            PDFTextStripper vhAnschreiben = new PDFTextStripper();
+            vhAnschreiben.setStartPage(4);
+            vhAnschreiben.setEndPage(4);
+            String textVhBrief = vhAnschreiben.getText(dokument);
+            assertTrue(textVhBrief.contains("Bert VH"));
+            assertTrue(textVhBrief.contains("Anschreiben"));
+            assertTrue(dokument.getPage(3).getMediaBox().getHeight()
+                    > dokument.getPage(3).getMediaBox().getWidth());
             PDFTextStripper vhStripper = new PDFTextStripper();
-            vhStripper.setStartPage(4);
-            vhStripper.setEndPage(4);
+            vhStripper.setStartPage(5);
+            vhStripper.setEndPage(5);
             String textVh = vhStripper.getText(dokument);
             assertTrue(textVh.contains("Einzelabrechnung"));
             assertTrue(textVh.contains("WOHNEINHEIT"));
@@ -608,9 +658,15 @@ class AbrechnungPdfTest {
             assertTrue(textVh.contains("01.01.2025"));
             assertTrue(textVh.contains("31.12.2025"));
             assertTrue(textVh.contains("(365 Tage)"));
+            PDFTextStripper hhAnschreiben = new PDFTextStripper();
+            hhAnschreiben.setStartPage(6);
+            hhAnschreiben.setEndPage(6);
+            String textHhBrief = hhAnschreiben.getText(dokument);
+            assertTrue(textHhBrief.contains("Anna HH"));
+            assertTrue(textHhBrief.contains("Anschreiben"));
             PDFTextStripper hhStripper = new PDFTextStripper();
-            hhStripper.setStartPage(5);
-            hhStripper.setEndPage(5);
+            hhStripper.setStartPage(7);
+            hhStripper.setEndPage(7);
             String textHh = hhStripper.getText(dokument);
             assertTrue(textHh.contains("Einzelabrechnung"));
             assertTrue(textHh.contains("HH · 1. OG"));
@@ -670,9 +726,11 @@ class AbrechnungPdfTest {
             String bezeichnung,
             LocalDate von,
             LocalDate bis,
-            BigDecimal wohnflaeche) {
+            BigDecimal wohnflaeche,
+            NatuerlichePerson... personen) {
         Gebaeude gebaeude = new Gebaeude();
         gebaeude.id = gebaeudeId;
+        gebaeude.beschreibung = gebaeudeId == 1L ? "Vorderhaus" : "Hinterhaus";
         Mieteinheit einheit = new Mieteinheit();
         einheit.id = mieteinheitId;
         einheit.bezeichnung = bezeichnung;
@@ -683,6 +741,19 @@ class AbrechnungPdfTest {
         vertrag.mieteinheit = einheit;
         vertrag.vertragsbeginn = von;
         vertrag.vertragsende = bis;
+        if (personen != null && personen.length > 0) {
+            Mieter mieter = new Mieter();
+            mieter.personen = List.of(personen);
+            vertrag.mieter = mieter;
+        }
         return vertrag;
+    }
+
+    private static NatuerlichePerson person(Anrede anrede, String vorname, String nachname) {
+        NatuerlichePerson person = new NatuerlichePerson();
+        person.anrede = anrede;
+        person.vorname = vorname;
+        person.nachname = nachname;
+        return person;
     }
 }

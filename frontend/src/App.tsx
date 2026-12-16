@@ -79,7 +79,8 @@ const NAV_KATALOG: NavEintrag[] = [
   { seite: "konstanten", kurz: "Konstanten", voll: "Konstanten" }
 ];
 
-type Person = { id: number; vorname: string; nachname: string };
+type Anrede = "Herr" | "Frau";
+type Person = { id: number; vorname: string; nachname: string; anrede?: Anrede | null };
 type Mieter = { id: number; personIds: number[]; personen: { vorname: string; nachname: string }[] };
 type Einheit = {
   id: number;
@@ -447,10 +448,16 @@ function Login({ onErfolg }: { onErfolg: () => void }) {
   );
 }
 
+const ANREDE_OPTIONEN: { label: string; value: Anrede }[] = [
+  { label: "Herr", value: "Herr" },
+  { label: "Frau", value: "Frau" }
+];
+
 function Personen({ onFehler }: { onFehler: (meldung: string | null) => void }) {
   const [liste, setListe] = useState<Person[]>([]);
   const [vorname, setVorname] = useState("");
   const [nachname, setNachname] = useState("");
+  const [anrede, setAnrede] = useState<Anrede | null>(null);
   const [bearbeitung, setBearbeitung] = useState<Person | null>(null);
 
   async function laden() {
@@ -467,9 +474,13 @@ function Personen({ onFehler }: { onFehler: (meldung: string | null) => void }) 
   async function anlegen(event: FormEvent) {
     event.preventDefault();
     try {
-      await api("/api/personen", { method: "POST", body: JSON.stringify({ vorname, nachname }) });
+      await api("/api/personen", {
+        method: "POST",
+        body: JSON.stringify({ vorname, nachname, anrede })
+      });
       setVorname("");
       setNachname("");
+      setAnrede(null);
       await laden();
     } catch (error) {
       onFehler(text(error));
@@ -484,7 +495,11 @@ function Personen({ onFehler }: { onFehler: (meldung: string | null) => void }) 
     try {
       await api(`/api/personen/${bearbeitung.id}`, {
         method: "PUT",
-        body: JSON.stringify({ vorname: bearbeitung.vorname, nachname: bearbeitung.nachname })
+        body: JSON.stringify({
+          vorname: bearbeitung.vorname,
+          nachname: bearbeitung.nachname,
+          anrede: bearbeitung.anrede ?? null
+        })
       });
       setBearbeitung(null);
       await laden();
@@ -495,19 +510,40 @@ function Personen({ onFehler }: { onFehler: (meldung: string | null) => void }) 
 
   return (
     <section>
-      <form onSubmit={anlegen} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+      <form onSubmit={anlegen} style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+        <Dropdown
+          value={anrede}
+          options={ANREDE_OPTIONEN}
+          optionLabel="label"
+          optionValue="value"
+          onChange={(e) => setAnrede(e.value)}
+          placeholder="Anrede"
+          aria-label="Anrede"
+          showClear
+        />
         <InputText placeholder="Vorname" value={vorname} onChange={(e) => setVorname(e.target.value)} />
         <InputText placeholder="Nachname" value={nachname} onChange={(e) => setNachname(e.target.value)} />
         <Button type="submit" label="Anlegen" />
       </form>
       {bearbeitung && (
-        <form onSubmit={speichern} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <form onSubmit={speichern} style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+          <Dropdown
+            value={bearbeitung.anrede ?? null}
+            options={ANREDE_OPTIONEN}
+            optionLabel="label"
+            optionValue="value"
+            onChange={(e) => setBearbeitung({ ...bearbeitung, anrede: e.value })}
+            placeholder="Anrede"
+            aria-label="Anrede ändern"
+            showClear
+          />
           <InputText value={bearbeitung.vorname} onChange={(e) => setBearbeitung({ ...bearbeitung, vorname: e.target.value })} aria-label="Vorname ändern" />
           <InputText value={bearbeitung.nachname} onChange={(e) => setBearbeitung({ ...bearbeitung, nachname: e.target.value })} aria-label="Nachname ändern" />
           <Button type="submit" label="Speichern" />
         </form>
       )}
       <DataTable value={liste} emptyMessage="Keine Personen">
+        <Column field="anrede" header="Anrede" body={(person: Person) => person.anrede ?? ""} />
         <Column field="vorname" header="Vorname" />
         <Column field="nachname" header="Nachname" />
         <Column header="" body={(person: Person) => (

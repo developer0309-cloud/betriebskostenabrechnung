@@ -122,7 +122,10 @@ public class MieterResource {
     public record Ansicht(Long id, List<PersonResource.Namen> personen, List<Long> personIds) {
         static Ansicht von(Mieter mieter) {
             List<PersonResource.Namen> namen = mieter.personen.stream()
-                    .map(person -> new PersonResource.Namen(person.vorname, person.nachname))
+                    .map(person -> new PersonResource.Namen(
+                            person.vorname,
+                            person.nachname,
+                            person.anrede == null ? null : person.anrede.bezeichnung()))
                     .toList();
             List<Long> ids = mieter.personen.stream().map(person -> person.id).toList();
             return new Ansicht(mieter.id, namen, ids);

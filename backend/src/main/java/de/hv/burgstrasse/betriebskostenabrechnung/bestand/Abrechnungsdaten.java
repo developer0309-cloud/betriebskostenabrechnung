@@ -260,7 +260,14 @@ public final class Abrechnungsdaten {
         private Long mieteinheitId;
         /** Fachliche Einheiten-ID wie in der UI-Spalte „ID“ ({@link Mieteinheit#bezeichnung}). */
         private String mieteinheitBezeichnung;
+        /** Gebäudebeschreibung, z. B. Vorderhaus / Hinterhaus ({@link Gebaeude#beschreibung}). */
+        private String gebaeudeBeschreibung;
         private String mieterKuerzel;
+        /**
+         * Natürliche Personen des Mieters für Briefanrede (Anrede + Nachname); gesetzt aus
+         * {@link Mietvertrag#mieter}.
+         */
+        private final List<Briefperson> briefpersonen = new ArrayList<>();
         private BigDecimal vorauszahlung;
         private final List<KostenartUmlage> kostenarten = new ArrayList<>();
 
@@ -376,11 +383,33 @@ public final class Abrechnungsdaten {
                 this.mieteinheitBezeichnung = mietvertrag.mieteinheit.bezeichnung;
                 if (mietvertrag.mieteinheit.gebaeude != null) {
                     this.gebaeudeId = mietvertrag.mieteinheit.gebaeude.id;
+                    this.gebaeudeBeschreibung = mietvertrag.mieteinheit.gebaeude.beschreibung;
                 }
             }
             if (this.mieterKuerzel == null || this.mieterKuerzel.isBlank()) {
                 this.mieterKuerzel = mieterKuerzel(mietvertrag.mieter);
             }
+            this.briefpersonen.clear();
+            this.briefpersonen.addAll(briefpersonenAus(mietvertrag.mieter));
+        }
+
+        /** Personen für die Briefanrede aus dem Mieter (ohne Sortierung). */
+        static List<Briefperson> briefpersonenAus(Mieter mieter) {
+            if (mieter == null || mieter.personen == null || mieter.personen.isEmpty()) {
+                return List.of();
+            }
+            List<Briefperson> liste = new ArrayList<>();
+            for (NatuerlichePerson person : mieter.personen) {
+                if (person == null) {
+                    continue;
+                }
+                String nachname = person.nachname == null ? "" : person.nachname.trim();
+                if (nachname.isBlank()) {
+                    continue;
+                }
+                liste.add(new Briefperson(person.anrede, nachname));
+            }
+            return liste;
         }
 
         /**
@@ -460,8 +489,18 @@ public final class Abrechnungsdaten {
             return mieteinheitBezeichnung;
         }
 
+        public String getGebaeudeBeschreibung() {
+            return gebaeudeBeschreibung;
+        }
+
         public String getMieterKuerzel() {
             return mieterKuerzel;
+        }
+
+        /** Personen für die Anschreiben-Anrede (Kopie). */
+        @JsonIgnore
+        public List<Briefperson> getBriefpersonen() {
+            return List.copyOf(briefpersonen);
         }
 
         public BigDecimal getVorauszahlung() {
@@ -472,6 +511,11 @@ public final class Abrechnungsdaten {
             return List.copyOf(kostenarten);
         }
     }
+
+    /**
+     * Natürliche Person für die Briefanrede: optionale {@link Anrede} und Nachname.
+     */
+    public record Briefperson(Anrede anrede, String nachname) {}
 
     public record KostenartUmlage(
             String kostenart,

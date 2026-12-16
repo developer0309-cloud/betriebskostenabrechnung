@@ -24,9 +24,10 @@ import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
- * Erzeugt die Abrechnungs-PDF (A4-Querformat): Seite 1 Deckblatt „01 Gesamtergebnis“,
- * Seite 2 „02 Kostenverteilung“, Seite 3 „03 Prüfungen“, danach je relevante Mietvertrag
- * eine Seite „Einzelabrechnung“ (Sortierung wie Bestand → Verträge), anschließend die
+ * Erzeugt die Abrechnungs-PDF: Seite 1 Deckblatt „01 Gesamtergebnis“, Seite 2 „02
+ * Kostenverteilung“, Seite 3 „03 Prüfungen“ (je A4-Querformat), danach je relevanten
+ * Mietvertrag zuerst ein Anschreiben (A4-Hochformat, Fenster DIN 680) und die
+ * „Einzelabrechnung“ (Querformat; Sortierung wie Bestand → Verträge), anschließend die
  * Mieter-Erläuterung zum Kostenanteil. Fußzeile jeder Seite: App-Version und Erstellungsdatum.
  */
 public final class AbrechnungPdf {
@@ -90,9 +91,9 @@ public final class AbrechnungPdf {
     private AbrechnungPdf() {}
 
     /**
-     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen und
-     * Mieter-Erläuterung. App-Version {@link #STANDARD_APP_VERSION}, Erstellungsdatum heute
-     * (Europe/Berlin).
+     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Anschreiben je Mietvertrag,
+     * Einzelabrechnungen und Mieter-Erläuterung. App-Version {@link #STANDARD_APP_VERSION},
+     * Erstellungsdatum heute (Europe/Berlin).
      */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
         return erzeugen(
@@ -100,8 +101,8 @@ public final class AbrechnungPdf {
     }
 
     /**
-     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen und
-     * Mieter-Erläuterung; Fußzeile mit App-Version und Erstellungsdatum.
+     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Anschreiben je Mietvertrag,
+     * Einzelabrechnungen und Mieter-Erläuterung; Fußzeile mit App-Version und Erstellungsdatum.
      */
     public static byte[] erzeugen(
             Abrechnungsdaten daten,
@@ -129,6 +130,8 @@ public final class AbrechnungPdf {
             dokument.addPage(pruefungen);
             zeichnePruefungen(dokument, pruefungen, daten, adresse, version, erstellungsdatum);
             for (Abrechnungsdaten.Vertrag vertrag : daten.getVertraegeNachUebersicht()) {
+                EinzelabrechnungAnschreiben.einfuegen(
+                        dokument, daten, vertrag, adresse, version, erstellungsdatum);
                 PDPage einzel = new PDPage(A4_LANDSCAPE);
                 dokument.addPage(einzel);
                 zeichneEinzelabrechnung(

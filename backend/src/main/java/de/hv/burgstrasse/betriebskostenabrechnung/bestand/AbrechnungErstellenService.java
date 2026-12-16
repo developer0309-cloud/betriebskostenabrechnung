@@ -11,7 +11,8 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Erstellt die Betriebskostenabrechnung: Protokoll, Abrechnungsdaten und PDF
- * (Deckblatt, Kostenverteilung, Prüfungen, Einzelabrechnungen, Mieter-Erläuterung).
+ * (Deckblatt, Kostenverteilung, Prüfungen, Anschreiben und Einzelabrechnungen je
+ * Mietvertrag, Mieter-Erläuterung).
  */
 @ApplicationScoped
 public class AbrechnungErstellenService {
