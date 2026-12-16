@@ -24,11 +24,11 @@ import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
- * Erzeugt die Abrechnungs-PDF: Seite 1 Deckblatt „01 Gesamtergebnis“, Seite 2 „02
- * Kostenverteilung“, Seite 3 „03 Prüfungen“ (je A4-Querformat), danach je relevanten
- * Mietvertrag zuerst ein Anschreiben (A4-Hochformat, Fenster DIN 680) und die
- * „Einzelabrechnung“ (Querformat; Sortierung wie Bestand → Verträge), anschließend die
- * Mieter-Erläuterung zum Kostenanteil. Fußzeile jeder Seite: App-Version und Erstellungsdatum.
+ * Erzeugt die Abrechnungs-PDF: Titelseite (A4-Hochformat), dann „01 Gesamtergebnis“, „02
+ * Kostenverteilung“, „03 Prüfungen“ (je A4-Querformat), danach je relevanten Mietvertrag
+ * zuerst ein Anschreiben (A4-Hochformat, Fenster DIN 680) und die „Einzelabrechnung“
+ * (Querformat; Sortierung wie Bestand → Verträge), anschließend die Mieter-Erläuterung zum
+ * Kostenanteil. Fußzeile jeder Seite: App-Version und Erstellungsdatum.
  */
 public final class AbrechnungPdf {
     static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -91,9 +91,9 @@ public final class AbrechnungPdf {
     private AbrechnungPdf() {}
 
     /**
-     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Anschreiben je Mietvertrag,
-     * Einzelabrechnungen und Mieter-Erläuterung. App-Version {@link #STANDARD_APP_VERSION},
-     * Erstellungsdatum heute (Europe/Berlin).
+     * PDF-Bytes mit Titelseite, Gesamtergebnis, Kostenverteilung, Prüfungen, Anschreiben je
+     * Mietvertrag, Einzelabrechnungen und Mieter-Erläuterung. App-Version
+     * {@link #STANDARD_APP_VERSION}, Erstellungsdatum heute (Europe/Berlin).
      */
     public static byte[] erzeugen(Abrechnungsdaten daten, String liegenschaftAdresse) {
         return erzeugen(
@@ -101,8 +101,9 @@ public final class AbrechnungPdf {
     }
 
     /**
-     * PDF-Bytes mit Deckblatt, Kostenverteilung, Prüfungen, Anschreiben je Mietvertrag,
-     * Einzelabrechnungen und Mieter-Erläuterung; Fußzeile mit App-Version und Erstellungsdatum.
+     * PDF-Bytes mit Titelseite, Gesamtergebnis, Kostenverteilung, Prüfungen, Anschreiben je
+     * Mietvertrag, Einzelabrechnungen und Mieter-Erläuterung; Fußzeile mit App-Version und
+     * Erstellungsdatum.
      */
     public static byte[] erzeugen(
             Abrechnungsdaten daten,
@@ -119,6 +120,7 @@ public final class AbrechnungPdf {
                 : appVersion.trim();
         try (PDDocument dokument = new PDDocument();
                 ByteArrayOutputStream ausgabe = new ByteArrayOutputStream()) {
+            AbrechnungTitelseite.einfuegen(dokument, daten, adresse, version, erstellungsdatum);
             PDPage deckblatt = new PDPage(A4_LANDSCAPE);
             dokument.addPage(deckblatt);
             zeichneDeckblatt(dokument, deckblatt, daten, adresse, version, erstellungsdatum);

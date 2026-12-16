@@ -70,34 +70,40 @@ class AbrechnungPdfTest {
         byte[] pdf = AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", erstelltAm);
         assertTrue(pdf.length > 100);
         try (PDDocument dokument = Loader.loadPDF(pdf)) {
-            // 3 Übersicht + Anschreiben + Einzelabrechnung + Mieter-Erläuterung (≥1)
-            assertTrue(dokument.getNumberOfPages() >= 6);
-            PDRectangle mediaBox = dokument.getPage(0).getMediaBox();
+            // Titelseite + 3 Übersicht + Anschreiben + Einzelabrechnung + Mieter-Erläuterung
+            assertTrue(dokument.getNumberOfPages() >= 7);
+            PDRectangle titel = dokument.getPage(0).getMediaBox();
+            assertTrue(
+                    titel.getHeight() > titel.getWidth(),
+                    "Titelseite muss A4-Hochformat sein");
+            assertEquals(PDRectangle.A4.getWidth(), titel.getWidth(), 0.01f);
+            assertEquals(PDRectangle.A4.getHeight(), titel.getHeight(), 0.01f);
+            PDRectangle mediaBox = dokument.getPage(1).getMediaBox();
             assertTrue(
                     mediaBox.getWidth() > mediaBox.getHeight(),
-                    "Deckblatt muss A4-Querformat sein");
+                    "01 Gesamtergebnis muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), mediaBox.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), mediaBox.getHeight(), 0.01f);
-            PDRectangle seite2 = dokument.getPage(1).getMediaBox();
+            PDRectangle seite2 = dokument.getPage(2).getMediaBox();
             assertTrue(
                     seite2.getWidth() > seite2.getHeight(),
                     "Kostenverteilung muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), seite2.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), seite2.getHeight(), 0.01f);
-            PDRectangle seite3 = dokument.getPage(2).getMediaBox();
+            PDRectangle seite3 = dokument.getPage(3).getMediaBox();
             assertTrue(
                     seite3.getWidth() > seite3.getHeight(),
                     "Prüfungen muss A4-Querformat sein");
             assertEquals(PDRectangle.A4.getHeight(), seite3.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), seite3.getHeight(), 0.01f);
-            PDRectangle anschreiben = dokument.getPage(3).getMediaBox();
+            PDRectangle anschreiben = dokument.getPage(4).getMediaBox();
             assertTrue(
                     anschreiben.getHeight() > anschreiben.getWidth(),
                     "Anschreiben muss A4-Hochformat sein");
             assertEquals(PDRectangle.A4.getWidth(), anschreiben.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getHeight(), anschreiben.getHeight(), 0.01f);
-            int einzelIndex = ersteQuerformatSeite(dokument, 3);
-            assertTrue(einzelIndex > 3, "Nach Anschreiben muss eine Querformat-Einzelabrechnung folgen");
+            int einzelIndex = ersteQuerformatSeite(dokument, 4);
+            assertTrue(einzelIndex > 4, "Nach Anschreiben muss eine Querformat-Einzelabrechnung folgen");
             PDRectangle einzelSeite = dokument.getPage(einzelIndex).getMediaBox();
             assertTrue(
                     einzelSeite.getWidth() > einzelSeite.getHeight(),
@@ -105,6 +111,7 @@ class AbrechnungPdfTest {
             assertEquals(PDRectangle.A4.getHeight(), einzelSeite.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getWidth(), einzelSeite.getHeight(), 0.01f);
             String text = new PDFTextStripper().getText(dokument);
+            assertTrue(text.contains("Titelseite"));
             assertTrue(text.contains("01 Gesamtergebnis"));
             assertTrue(text.contains("02 Kostenverteilung"));
             assertTrue(text.contains("03 Prüfungen"));
@@ -125,6 +132,18 @@ class AbrechnungPdfTest {
             assertTrue(text.contains("Wie Ihr Kostenanteil berechnet wird"));
             assertTrue(text.contains("Korrekturfaktor"));
             assertTrue(text.contains("unterschiedliche Umlageschlüssel"));
+            PDFTextStripper titelStripper = new PDFTextStripper();
+            titelStripper.setStartPage(1);
+            titelStripper.setEndPage(1);
+            String textTitel = titelStripper.getText(dokument);
+            assertTrue(textTitel.contains("Betriebskostenabrechnung"));
+            assertTrue(textTitel.contains("2025"));
+            assertTrue(textTitel.contains("Burgstraße 37"));
+            assertTrue(textTitel.contains("60316 Frankfurt am Main"));
+            assertTrue(textTitel.contains("Christine Weiler"));
+            assertTrue(textTitel.contains("info@hv-burgstrasse.de"));
+            assertTrue(textTitel.contains("OBJEKT"));
+            assertTrue(textTitel.contains("Titelseite"));
             PDRectangle erklaerung = dokument.getPage(dokument.getNumberOfPages() - 1).getMediaBox();
             assertTrue(
                     erklaerung.getHeight() > erklaerung.getWidth(),
@@ -132,7 +151,7 @@ class AbrechnungPdfTest {
             assertEquals(PDRectangle.A4.getWidth(), erklaerung.getWidth(), 0.01f);
             assertEquals(PDRectangle.A4.getHeight(), erklaerung.getHeight(), 0.01f);
             PDFTextStripper anschreibenStripper = new PDFTextStripper();
-            anschreibenStripper.setStartPage(4);
+            anschreibenStripper.setStartPage(5);
             anschreibenStripper.setEndPage(einzelIndex); // 1-basiert: bis vor Einzelabrechnung
             String textAnschreiben = anschreibenStripper.getText(dokument);
             assertTrue(textAnschreiben.contains("Anna Test"));
@@ -222,8 +241,8 @@ class AbrechnungPdfTest {
                     0,
                     vertrag.summeFinalerKostenanteile().compareTo(new BigDecimal("40.00")));
             PDFTextStripper pruefungenStripper = new PDFTextStripper();
-            pruefungenStripper.setStartPage(3);
-            pruefungenStripper.setEndPage(3);
+            pruefungenStripper.setStartPage(4);
+            pruefungenStripper.setEndPage(4);
             String textSeite3 = pruefungenStripper.getText(dokument);
             assertTrue(textSeite3.contains("Betriebskosten"));
             assertTrue(textSeite3.contains("Vorauszahlungen"));
@@ -293,8 +312,8 @@ class AbrechnungPdfTest {
                             .compareTo(new BigDecimal("40.00")));
             assertEquals("1. OG ATT", vertrag.kostenverteilungSpaltenkopf());
             PDFTextStripper kostenverteilungStripper = new PDFTextStripper();
-            kostenverteilungStripper.setStartPage(2);
-            kostenverteilungStripper.setEndPage(2);
+            kostenverteilungStripper.setStartPage(3);
+            kostenverteilungStripper.setEndPage(3);
             String textSeite2 = kostenverteilungStripper.getText(dokument);
             assertTrue(textSeite2.contains("Umgelegt"));
             assertTrue(textSeite2.contains("Saldo"));
@@ -367,8 +386,8 @@ class AbrechnungPdfTest {
 
         try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
             PDFTextStripper stripper = new PDFTextStripper();
-            stripper.setStartPage(2);
-            stripper.setEndPage(2);
+            stripper.setStartPage(3);
+            stripper.setEndPage(3);
             String textSeite2 = stripper.getText(dokument);
             assertTrue(textSeite2.contains("Abwasserkosten HH"));
             assertTrue(textSeite2.contains("100,00"));
@@ -445,8 +464,8 @@ class AbrechnungPdfTest {
         String text;
         try (PDDocument dokument = Loader.loadPDF(AbrechnungPdf.erzeugen(daten, "Burgstraße 37"))) {
             PDFTextStripper stripper = new PDFTextStripper();
-            stripper.setStartPage(2);
-            stripper.setEndPage(2);
+            stripper.setStartPage(3);
+            stripper.setEndPage(3);
             text = stripper.getText(dokument);
         }
         assertTrue(text.contains("02 Kostenverteilung"));
@@ -557,14 +576,14 @@ class AbrechnungPdfTest {
             // KPI Gutschrift (Vorauszahlung > Umgelegt); Zeile: Saldo 5-20 = -15 → Gutschrift
             assertTrue(text.contains("Bert Test"));
             PDFTextStripper pruefungenStripper = new PDFTextStripper();
-            pruefungenStripper.setStartPage(3);
-            pruefungenStripper.setEndPage(3);
+            pruefungenStripper.setStartPage(4);
+            pruefungenStripper.setEndPage(4);
             String textSeite3 = pruefungenStripper.getText(dokument);
             assertTrue(textSeite3.contains("Gutschriften"));
             assertTrue(textSeite3.contains("Offene Betriebskosten"));
             assertTrue(textSeite3.contains("15,00"));
             assertTrue(textSeite3.contains("5,00"));
-            int einzelIndex = ersteQuerformatSeite(dokument, 3);
+            int einzelIndex = ersteQuerformatSeite(dokument, 4);
             PDFTextStripper einzelStripper = new PDFTextStripper();
             einzelStripper.setStartPage(einzelIndex + 1);
             einzelStripper.setEndPage(einzelIndex + 1);
@@ -576,7 +595,7 @@ class AbrechnungPdfTest {
             assertTrue(textSeite4.contains("15,00"));
             assertTrue(textSeite4.contains("Gutschrift")); // VZ − Kostenanteil > 0
             PDFTextStripper brief = new PDFTextStripper();
-            brief.setStartPage(4);
+            brief.setStartPage(5);
             brief.setEndPage(einzelIndex);
             assertTrue(brief.getText(dokument).contains("Ihr Guthaben"));
         }
@@ -654,24 +673,25 @@ class AbrechnungPdfTest {
         String text;
         try (PDDocument dokument = Loader.loadPDF(
                 AbrechnungPdf.erzeugen(daten, "Burgstraße 37", "0.7.0", LocalDate.of(2026, 12, 14)))) {
-            // 3 Übersicht + je Vertrag Anschreiben(+Folge)+Einzel + Erläuterung
-            assertTrue(dokument.getNumberOfPages() >= 8);
+            // Titelseite + 3 Übersicht + je Vertrag Anschreiben(+Folge)+Einzel + Erläuterung
+            assertTrue(dokument.getNumberOfPages() >= 9);
             text = new PDFTextStripper().getText(dokument);
             assertTrue(text.contains("Version 0.7.0"));
             assertTrue(text.contains("14.12.2026"));
             assertTrue(text.contains("Erläuterung für Mieter"));
             assertTrue(text.contains("Christine Weiler"));
             assertTrue(text.contains("Burgstrasse 37"));
-            int vhEinzel = ersteQuerformatSeite(dokument, 3);
-            assertTrue(vhEinzel > 3);
+            assertTrue(text.contains("Titelseite"));
+            int vhEinzel = ersteQuerformatSeite(dokument, 4);
+            assertTrue(vhEinzel > 4);
             PDFTextStripper vhAnschreiben = new PDFTextStripper();
-            vhAnschreiben.setStartPage(4);
+            vhAnschreiben.setStartPage(5);
             vhAnschreiben.setEndPage(vhEinzel);
             String textVhBrief = vhAnschreiben.getText(dokument);
             assertTrue(textVhBrief.contains("Bert VH"));
             assertTrue(textVhBrief.contains("Anschreiben"));
-            assertTrue(dokument.getPage(3).getMediaBox().getHeight()
-                    > dokument.getPage(3).getMediaBox().getWidth());
+            assertTrue(dokument.getPage(4).getMediaBox().getHeight()
+                    > dokument.getPage(4).getMediaBox().getWidth());
             PDFTextStripper vhStripper = new PDFTextStripper();
             vhStripper.setStartPage(vhEinzel + 1);
             vhStripper.setEndPage(vhEinzel + 1);
